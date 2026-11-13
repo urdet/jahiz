@@ -1,0 +1,11 @@
+import {chromium} from '@playwright/test';
+const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader']});
+const page=await b.newPage({viewport:{width:430,height:932}});
+page.on('pageerror',e=>console.log('ERROR',e.message));
+await page.goto(process.env.JAHIZ_MOBILE_URL||'http://127.0.0.1:8081');
+await page.locator('flt-semantics-placeholder').waitFor({state:'attached',timeout:30000});
+await page.locator('flt-semantics-placeholder').evaluate(el=>el.click());
+await page.getByText('مرحبا بيك فجاهز',{exact:true}).waitFor({timeout:30000});
+console.log(await page.locator('body').ariaSnapshot());
+await page.screenshot({path:'../docs/flutter-entry.png',fullPage:true});
+await b.close();

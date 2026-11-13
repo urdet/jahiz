@@ -1,0 +1,11 @@
+.venv
+web/node_modules
+web/dist
+mobile
+documents
+tmp
+*.db
+.git
+.env
+docs
+**/__pycache__

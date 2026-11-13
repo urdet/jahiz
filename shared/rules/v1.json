@@ -1,0 +1,13 @@
+{
+ "version":"1.0.0", "status":"PENDING_MEDICAL_VALIDATION", "demo_only":true,
+ "source":"Presentation_Defi_Jahiz_MVP_4semaines_AR (2).pptx, diapositive 14 ; guide p.24–25 ; clarification utilisateur 2026-11-13",
+ "rules":[
+  {"id":"R1","name":"Progression","rpe_max":4,"consecutive":2,"pain_max":0,"proposed_increase_percent":10,"human_required":true},
+  {"id":"R2","name":"Maintien","rpe_min":5,"rpe_max":6},
+  {"id":"R3","name":"Réduction","rpe_min":7,"consecutive":2,"reduction_percent":null,"human_required":true},
+  {"id":"R4","name":"Douleur","nrs_min":4,"action":"SUSPEND"},
+  {"id":"R5","name":"Inactivité","reminder_days":2,"human_contact_days":3},
+  {"id":"R6","name":"Préparation","test":"6MWT","requires_individual_goal":true,"human_required":true}
+ ],
+ "danger_signs":["chest_pain","dizziness","fainting","unusual_breathlessness","acute_joint_pain"]
+}

@@ -1,0 +1,38 @@
+import {test,expect} from '@playwright/test';
+test('encadrant can inspect, filter and record an intervention',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Bonjour, Salma.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Votre attention fait la différence'})).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ expect(await page.evaluate(()=>Array.from(document.fonts).some(f=>f.family==='Manrope'&&f.status==='loaded'))).toBe(true);
+ await page.screenshot({path:'../docs/dashboard-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Mes pèlerins',exact:true}).click();
+ await page.getByRole('textbox',{name:'Rechercher un pèlerin…'}).fill('Ahmed');
+ await expect(page.getByRole('button',{name:'Ouvrir le dossier de Ahmed El Fassi',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Ouvrir le dossier de Fatima Bennani',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Ouvrir le dossier de Ahmed El Fassi',exact:true}).click();
+ await expect(page.getByRole('dialog')).toBeVisible();
+ await page.getByRole('button',{name:'T0 / T1',exact:true}).click();
+ await expect(page.getByText(/\d+(\.\d+)? m · 6MWT/).first()).toBeVisible();
+ await page.getByRole('button',{name:'Fermer',exact:true}).click();
+ await page.getByRole('button',{name:/Alertes & suivi/}).first().click();
+ await page.getByRole('button',{name:'Prendre en charge'}).first().click();
+ await page.getByLabel('Intervention réalisée').fill('Contact de démonstration, suivi consigné par le navigateur.');
+ await page.getByRole('button',{name:'Enregistrer l’intervention'}).click();
+ await expect(page.getByText('Intervention enregistrée.',{exact:true})).toBeVisible();
+});
+test('mobile web navigation, Arabic direction and no viewport overflow',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Bonjour, Salma.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Votre attention fait la différence'})).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ await page.screenshot({path:'../docs/dashboard-mobile.png',fullPage:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.getByRole('button',{name:'Ouvrir le menu'}).click();
+ await page.getByRole('button',{name:'Programmes',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Marche progressive',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'العربية',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});

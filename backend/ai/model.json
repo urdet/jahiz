@@ -1,0 +1,21 @@
+{
+  "version": "synthetic-logistic-1",
+  "weights": [
+    7.2316426305230515,
+    1.8626735475602842,
+    1.2541943823709822,
+    2.9579204732789477
+  ],
+  "bias": -3.2412976927045025,
+  "threshold": 0.5,
+  "seed": 20261113,
+  "training_samples": 900,
+  "test_samples": 300,
+  "metrics": {
+    "critical_cases": 224,
+    "model_critical_sensitivity": 1.0,
+    "hybrid_critical_sensitivity": 1.0,
+    "accuracy": 0.9533333333333334
+  },
+  "limitations": "Étiquettes synthétiques dérivées des règles. Aucune validation clinique, aucune performance réelle inférée."
+}
