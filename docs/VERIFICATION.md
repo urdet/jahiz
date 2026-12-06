@@ -1,4 +1,41 @@
+# Current implementation verification — 2026-12-05
+
+Current evidence supersedes historical deployment/test claims below.
+
+| Check | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest backend/tests -q` | 61 passed in 116.95s; one upstream deprecation warning |
+| TypeScript/Vite production build | Passed in the isolated browser runner |
+| All Playwright specs | 14 passed; Chrome, one worker, fresh migrated/seeded synthetic database |
+| API restart persistence | Active exercise library and uploaded PNG bytes unchanged; stable-secret token remains valid |
+| Migrations | 0001–0005 upgrade/downgrade, data preservation and head metadata checked by backend tests |
+| Concurrency | Independent SQLite transactions cover last capacity slot and reminder duplicate prevention; PostgreSQL not run |
+| Protected files | 55 manifest entries, 0 changes relative to the preserved baseline; includes mobile, retained data/secrets and index |
+| Whitespace | `git diff --check` passed |
+
+Run: `.venv/Scripts/python tools/verify_platform.py`. It builds, creates an isolated SQLite file, migrates/seeds, starts only its own API/preview, sets an explicit Playwright URL, runs all specs, restarts the API for persistence confirmation and stops its processes. Latest full-suite artifacts: `tmp/implementation/checks-f5ef34a2/`. Browser writes must never target retained data. Screenshots: `.impeccable/review/final/`; landing captures: `.impeccable/review/landing-final-*.png`.
+
+Coverage includes all 17 major desktop destinations; 1440/1024/390 responsive checks; homepage assets/APK/anchors/reduced motion; supervisor CRUD/assignment/cohorts; dynamic content versions/builders; questionnaire and reviewed assessments/category; compatible comparison; 14-day copying and immutable source template; activation, zero pain, critical suspension and non-resumption after resolution; scoped two-way messaging; reminder action; role/API authorization; same-tab account replacement; delayed old responses; non-JSON 401 invalidation; unavailable/retry dashboard state. Scoped Cairo headings/Tajawal body loading is asserted, alongside keyboard skip-link route preservation and compact menu dismissal/focus return.
+
+The final correction pass confirmed mobile table containment and horizontal scrolling, RTL fractions, truthful historic labels/version numbers, save feedback, public anchors, favicon and legacy-font isolation. Captures and browser checks are synthetic demonstration evidence, not professional validation.
+
+PostgreSQL verification was attempted but Docker's daemon pipe was unavailable. SQLite success does not establish PostgreSQL row-lock/capacity guarantees. Email/push providers and an external reminder schedule remain deployment work; Flutter was not changed or retested for new endpoints. Known development credentials must remain confined to synthetic demonstration use.
+
+## Exercise editor verification
+
+The current 14-case suite adds local file upload, disabled save during upload, live preview, YouTube embed URL, broken-image error, compact layouts and immutable media version history. YouTube transport is mocked to keep verification deterministic; real video availability remains controlled by its owner. Additional real Chrome MediaRecorder WebM upload and native 160×100 decode passed against a separate disposable stack (`tmp/implementation/checks-e9d94edb/`).
+
+Eight upload backend cases are included in the 61-test total. Compose configuration validates with `docker compose config --quiet`; live Compose/Nginx runtime was not exercised. Nginx is configured for 101 MiB streaming upload requests, with stricter API file limits. Screenshots: `.impeccable/review/exercise-editor/`. All temporary verification servers were stopped.
+
+## Exercise navigation follow-up
+
+Added in-form Next/Previous navigation, removed the floating bottom action bar and moved saving/cancellation to Review. Production build and all 14 browser cases passed (1.8m), including Next progression, upload blocking, version saving and absence of the removed bar. Desktop capture confirms Next below the safety instructions.
+
+## Historical records
+
 # Vérifications — 13 novembre 2026
+
+> Historical verification record. Current Phase-1 evidence (2026-12-04), isolated test setup and remaining limits: [CLEANUP_REPORT.md](CLEANUP_REPORT.md). Counts, addresses and deployment claims below are historical, not a current runtime guarantee.
 
 ## Mise à jour noir/or et serveur LAN
 

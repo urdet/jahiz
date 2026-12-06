@@ -80,3 +80,50 @@ def test_rule_draft_never_activates_and_requires_admin(env):
     assert result.json()['payload']['activation']=='DRAFT_NOT_ACTIVE'
     active=c.get('/api/rules',headers=auth()).json()
     assert next(r for r in active['rules'] if r['id']=='R4')['nrs_min']==4
+
+def plan_body(pid=1):
+    from datetime import datetime,timedelta,timezone
+    return {'pilgrim_id':pid,'name':'Préparation individuelle','objectives':'Objectifs définis avec le pèlerin','weeks':8,
+            'schedule':[{'exercise_id':1,'scheduled_at':(datetime.now(timezone.utc)+timedelta(days=1)).isoformat(),'target_seconds':120,'instructions':'Consigne autorisée par le référent.'}]}
+
+def test_program_drafts_scope_revision_and_validation(env):
+    c,_=env
+    assert c.post('/api/program-plans',headers=auth(),json=plan_body(11)).status_code==404
+    response=c.post('/api/program-plans',headers=auth(),json=plan_body())
+    assert response.status_code==200
+    plan=response.json(); assert plan['status']=='draft'
+    assert c.get('/api/program-plans',headers=auth(3)).json()==[]
+    body={**plan_body(),'revision':plan['revision'],'name':'Objectif révisé'}
+    assert c.patch(f"/api/program-plans/{plan['id']}",headers=auth(),json=body).status_code==200
+    assert c.patch(f"/api/program-plans/{plan['id']}",headers=auth(),json=body).status_code==409
+    assert c.post(f"/api/program-plans/{plan['id']}/publish",headers=auth(1)).status_code==403
+    c.post('/api/mobile/1/consent',headers=auth(1,'pilgrim'))
+    assert c.post(f"/api/program-plans/{plan['id']}/publish",headers=auth()).status_code==409
+
+def test_publication_mobile_sync_and_duplicate_guard(env):
+    from backend.models import Exercise,ProgramPlan
+    c,db=env
+    c.post('/api/mobile/1/consent',headers=auth(1,'pilgrim'))
+    ex=db.get(Exercise,1); ex.status='VALIDATED'; db.commit()
+    plan=c.post('/api/program-plans',headers=auth(),json=plan_body()).json()
+    before=c.get('/api/mobile/1',headers=auth(1,'pilgrim')).json()['sessions']
+    assert c.post(f"/api/program-plans/{plan['id']}/publish",headers=auth()).status_code==200
+    after=c.get('/api/mobile/1',headers=auth(1,'pilgrim')).json()['sessions']
+    assert len(after)==len(before)+1
+    assert after[0]['target_seconds']==120
+    assert after[0]['exercise']['instructions']=='Consigne autorisée par le référent.'
+    assert c.post(f"/api/program-plans/{plan['id']}/publish",headers=auth()).status_code==409
+    assert c.patch(f"/api/program-plans/{plan['id']}",headers=auth(),json=plan_body()).status_code==409
+    assert db.get(ProgramPlan,plan['id']).status=='published'
+
+def test_suspended_program_and_intake_consent_scope(env):
+    c,db=env
+    body={'objectives':'Marcher en confiance','mobility':'Déclaration du pèlerin','health_declarations':'','source_note':'Entretien avec le pèlerin.'}
+    assert c.patch('/api/pilgrims/1/intake',headers=auth(),json=body).status_code==409
+    c.post('/api/mobile/1/consent',headers=auth(1,'pilgrim'))
+    assert c.patch('/api/pilgrims/1/intake',headers=auth(),json=body).status_code==200
+    assert c.get('/api/pilgrims/1',headers=auth()).json()['intake']['recorded_by']==2
+    assert c.patch('/api/pilgrims/1/intake',headers=auth(3),json=body).status_code==404
+    plan=c.post('/api/program-plans',headers=auth(),json=plan_body()).json()
+    db.get(Pilgrim,1).suspended=True; db.commit()
+    assert c.post(f"/api/program-plans/{plan['id']}/publish",headers=auth()).status_code==409

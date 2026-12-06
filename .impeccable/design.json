@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T00:00:00Z",
+  "title": "Design System: JAHIZ web workspace",
+  "extensions": {
+    "mobile": {
+      "scope": "The user rejected the previous mobile redesign. The supplied eight-screen board is the current mobile visual authority; existing web tokens and previews remain unchanged.",
+      "sources": [
+        "mobile/lib/reference_ui.dart",
+        "mobile/lib/reference_screens.dart",
+        "mobile/lib/main.dart",
+        "docs/mobile-redesign.md",
+        "docs/mobile-reference-request.md"
+      ],
+      "reference": "C:/Users/elant/.codex/attachments/7561fa6d-eda0-4ffd-b26b-769076fd5c23/image-1.png",
+      "tokenNamespace": "DESIGN.md mobile-* frontmatter entries; Flutter typography uses sp and layout uses dp.",
+      "direction": "Arabic RTL; guided scrollable single column and accessible audio actions.",
+      "layoutBehavior": "Screen-specific patterned headers, overlapping rounded cards, cream canvas and gold footer actions follow the board. RefPage provides a safe scrollable column capped at 540dp. Bottom navigation links programme, session, progress and Hajj. Effort and pain share one face-scale screen.",
+      "geometry": "Two overlapping square outlines repeat within clipped green headers. Welcome uses a gold arch and geometric Kaaba; the stop screen uses a dominant red hero.",
+      "typographyRoles": {
+        "mobile-body": "Instructions and body copy.",
+        "mobile-title": "Tajawal ExtraBold reference-specific display and headers; principal headings range from 30-40sp.",
+        "mobile-action": "Tajawal ExtraBold gold footer actions.",
+        "mobile-secondary-action": "Secondary outlined actions.",
+        "mobile-navigation": "Bottom-navigation labels."
+      },
+      "elevation": "RefPanel is white with a warm border; optional elevation uses #180D2B24 at offset 0/5dp and blur 10dp. Web hover elevation does not apply.",
+      "componentSources": {
+        "PatternField/WelcomeArch/KaabaMark": "mobile/lib/reference_ui.dart",
+        "RefPanel/RefButton/RefPage/RefNavigation/DayOrbit": "mobile/lib/reference_ui.dart",
+        "screens": "mobile/lib/reference_screens.dart",
+        "theme": "mobile/lib/reference_ui.dart"
+      },
+      "assets": {
+        "whiteLogo": "mobile/assets/brand/jahiz-white.png",
+        "launcher": "Supplied white-background logo in Android launcher and Flutter web icon exports.",
+        "illustration": "mobile/assets/images/exercise-reference.webp",
+        "usage": "Transparent flat exercise illustration and board-specific welcome geometry. Older photographs and brand.dart components do not define the active system."
+      },
+      "flows": [
+        "Welcome and consent",
+        "Initial assessment",
+        "Programme",
+        "Session",
+        "Effort and pain",
+        "Progress",
+        "During Hajj",
+        "Safety alert"
+      ],
+      "behavior": "Preserve consent, actual results and empty states, audio, offline/pending-send behavior, stop/help and human supervision. DayOrbit defaults to 14 days and uses cohort weeks when supplied. A displayed walking-goal percentage is never clinical readiness.",
+      "assessmentDraft": "POST /mobile/{pid}/assessment-draft stores grip/walk/stand/chair/timed-mobility results in intake as PENDING_REVIEW only. It does not create an authorized clinical Assessment. Read-only comparisons use actual recorded measurements.",
+      "verification": {
+        "artifacts": "docs/mobile-reference/*-phone.png",
+        "method": "Reference UI widget captures at 390x820 with narrow 320x900 checks at 1.3 text scale.",
+        "responsiveFixes": "Preserve the full name; place the orbit summary below the ring at large text sizes; stack full-width language controls; display the complete stop word.",
+        "reviewDisposition": "Final visual review accepts the scoped implementation and responsive fixes; no further polish requested.",
+        "limitations": "All captures are Flutter widget renders. The phone is currently not detected by adb; native Android installation, capture and verification remain pending. The final USB debug APK is built and its endpoint, fonts, logos and illustration verified. Native readiness remains unverified."
+      }
+    },
+    "colorMeta": {
+      "emerald-deep": {
+        "role": "primary",
+        "displayName": "Deep emerald"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Operational emerald"
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Warm gold"
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Ivory canvas"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White surface"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Green ink"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Warm muted"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Warm border"
+      },
+      "critical": {
+        "role": "semantic",
+        "displayName": "Critical red"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Page heading",
+        "purpose": "Desktop web page heading; Cairo and 1.7 line height for Arabic."
+      },
+      "body": {
+        "displayName": "Operational body",
+        "purpose": "Local Manrope for French/English and Cairo for Arabic."
+      },
+      "metric": {
+        "displayName": "Metric accent",
+        "purpose": "Prominent numerical summaries."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel",
+        "value": "0 3px 5px #35281303, 0 8px 22px #35281304",
+        "purpose": "Quiet white panel separation."
+      },
+      {
+        "name": "action-hover",
+        "value": "0 7px 16px #003f2f09",
+        "purpose": "Quick-action hover."
+      },
+      {
+        "name": "dialog",
+        "value": "0 24px 80px #00291e35",
+        "purpose": "Modal depth."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-transition",
+        "value": "background .18s,color .18s,box-shadow .18s,transform .18s",
+        "purpose": "Brief interaction feedback; removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1450px"
+      },
+      {
+        "name": "compact",
+        "value": "1200px"
+      },
+      {
+        "name": "stacked",
+        "value": "1000px"
+      },
+      {
+        "name": "drawer",
+        "value": "700px"
+      }
+    ],
+    "currentWeb": {
+      "source": "docs/DESIGN_SYSTEM.md; web/src/workspace.css",
+      "reference": "Nexora Medical supplied dashboard; supplemental references2/3",
+      "colors": {
+        "primary": "#126343",
+        "highlight": "#EBC342",
+        "canvas": "#F5F5F0",
+        "surface": "#FFFFFF",
+        "ink": "#18241E",
+        "critical": "#D64545",
+        "dangerText": "#A62D30"
+      },
+      "typography": {
+        "headings": "Cairo",
+        "body": "JahizTajawal, Tajawal, Cairo"
+      },
+      "layout": "Arabic RTL; horizontal grouped navigation; asymmetric priority panels; scoped .jahiz styles",
+      "captures": ".impeccable/review/final/",
+      "historicalPreviews": "Older components/narrative below predate current web source; currentWeb and docs/DESIGN_SYSTEM.md supersede them."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "html": "<button class=\"ds-button ds-primary\">حفظ التغييرات</button>",
+      "css": ".ds-button{font-family:Manrope,Cairo,sans-serif;font-size:13px;font-weight:600;min-height:42px;padding:10px 16px;border:0;border-radius:10px;cursor:pointer;transition:background .18s,box-shadow .18s,transform .18s}.ds-button:focus-visible{outline:3px solid #A87520;outline-offset:3px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{opacity:.5;cursor:not-allowed}.ds-primary{background:var(--primary,#075B42);color:#fff}.ds-primary:hover{background:#003F2F;box-shadow:0 4px 12px #003f2f18} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "html": "<button class=\"ds-button ds-outline\">Voir le dossier</button>",
+      "css": ".ds-button{font-family:Manrope,Cairo,sans-serif;font-size:13px;font-weight:600;min-height:42px;padding:10px 16px;border:0;border-radius:10px;cursor:pointer;transition:background .18s,box-shadow .18s,transform .18s}.ds-button:focus-visible{outline:3px solid #A87520;outline-offset:3px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{opacity:.5;cursor:not-allowed}.ds-outline{background:#fff;color:var(--primary,#075B42);border:1px solid #DED8CD}.ds-outline:hover{background:#EDF3EE} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Destructive button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "html": "<button class=\"ds-button ds-danger\">Supprimer</button>",
+      "css": ".ds-button{font-family:Manrope,Cairo,sans-serif;font-size:13px;font-weight:600;min-height:42px;padding:10px 16px;border:0;border-radius:10px;cursor:pointer;transition:background .18s,box-shadow .18s,transform .18s}.ds-button:focus-visible{outline:3px solid #A87520;outline-offset:3px}.ds-button:active{transform:translateY(1px)}.ds-button:disabled{opacity:.5;cursor:not-allowed}.ds-danger{background:var(--danger,#A3323C);color:#fff}.ds-danger:hover{background:#8B2933} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "html": "<label class=\"ds-field\">اسم الحاج<input placeholder=\"البحث عن حاج\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:7px;font-family:Cairo,Manrope,sans-serif;color:#17352C;direction:rtl}.ds-field input{font:inherit;background:#fff;border:1px solid #D8D2C6;border-radius:10px;padding:11px 12px;min-height:43px;color:#17352C}.ds-field input:hover{border-color:#A7BDB0}.ds-field input:focus-visible{outline:3px solid #A87520;outline-offset:3px} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Sidebar navigation",
+      "kind": "nav",
+      "html": "<nav class=\"ds-nav\" dir=\"rtl\"><button class=\"ds-current\">لوحة المتابعة</button><button>الحجاج</button></nav>",
+      "css": ".ds-nav{background:#003F2F;padding:20px;width:224px;display:flex;flex-direction:column;gap:3px}.ds-nav button{font:13px Cairo,Manrope,sans-serif;text-align:start;color:#C4D8CC;border:0;background:transparent;padding:10px 12px;min-height:43px;border-radius:13px;cursor:pointer}.ds-nav button:hover{background:#0A4C39;color:#fff}.ds-nav .ds-current{background:#105440;color:#fff}.ds-nav button:focus-visible{outline:3px solid #D8A03F;outline-offset:3px} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Critical status",
+      "kind": "chip",
+      "html": "<span class=\"ds-critical\">حرج</span>",
+      "css": ".ds-critical{display:inline-flex;padding:4px 9px;border-radius:20px;background:#FCECEE;color:#A3323C;font:600 10px Cairo,Manrope,sans-serif} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Operational panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "html": "<article class=\"ds-panel\" dir=\"rtl\"><h2>التنبيهات الأخيرة</h2><p>تتطلب متابعة المشرف</p></article>",
+      "css": ".ds-panel{background:#fff;color:#17352C;border:1px solid #E9E1D5;border-radius:20px;padding:24px;box-shadow:0 3px 5px #35281303,0 8px 22px #35281304;font-family:Cairo,Manrope,sans-serif}.ds-panel h2{color:#003F2F;font-size:18px;margin:0}.ds-panel p{color:#726D64;font-size:12px;margin:7px 0 0} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}"
+    }
+  ],
+  "narrative": {
+    "overview": "The user-approved reference identity is an emerald and ivory operational workspace. This document captures the implemented coordinator and administrator web application in `web/src/styles.css`, in Operate mode. Warm surfaces, deep green navigation, restrained gold accents and rounded white cards support everyday supervision and clear action.\n\nThe current user request rejects the previous mobile redesign and makes the supplied eight-screen board authoritative. The active Flutter reference system uses patterned green headers, gold footer actions, a cream canvas, Tajawal ExtraBold headings and Cairo body copy. Mobile-specific tokens live under mobile-* in DESIGN.md; web tokens remain unchanged. See extensions.mobile for scope and pending device verification.",
+    "keyCharacteristics": [
+      "Deep emerald navigation and feature surfaces on an ivory canvas.",
+      "White operational cards with quiet borders and subtle depth.",
+      "Arabic RTL by default, with fully mirrored French and English layouts.",
+      "Clear action hierarchy and explicit semantic alert states."
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Status Rule",
+        "body": "Severity must remain understandable through a label or icon as well as color. Critical red stays reserved for its semantic role.",
+        "section": "colors"
+      },
+      {
+        "name": "The Locale Type Rule",
+        "body": "Keep Arabic legible in Cairo and French/English in Manrope, without fetching external fonts.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** apply the emerald and ivory system to coordinator and administrator web screens.",
+      "**Do** mirror the workspace for RTL and LTR locales with logical layout properties.",
+      "**Do** preserve local Cairo/Manrope fonts, visible focus and reduced-motion support.",
+      "**Do** keep critical status and simulation labels explicit.",
+      "**Do** use scoped mobile tokens while preserving Cairo, RTL, audio, large action targets, actual data and supervision."
+    ],
+    "donts": [
+      "**Don't** reintroduce charcoal as the web canvas or navigation identity.",
+      "**Don't** use gold as the sole indicator of critical severity.",
+      "**Don't** propagate web card sizes or compact typography into the mobile app.",
+      "**Don't** let decorative accents compete with intervention and stop decisions."
+    ]
+  }
+}

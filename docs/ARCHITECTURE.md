@@ -1,53 +1,38 @@
-# Architecture MVP
+# Implemented architecture — 2026-12-05
 
-```mermaid
-flowchart LR
- M[Flutter RTL + audio] -->|JWT mobile limité au dossier| A[FastAPI / OpenAPI]
- W[React Admin / Encadrant] -->|JWT staff + RBAC| A
- A --> D[(PostgreSQL / SQLAlchemy)]
- A --> R[Règles déterministes versionnées]
- R --> S[Arrêt persistant / propositions]
- S --> I[IA : classement complémentaire]
- I --> H[Décision et intervention humaines]
- H --> D
-```
+The existing React/TypeScript/Vite/Tailwind, FastAPI/SQLAlchemy/Alembic and Flutter stack is retained. New web workflows use `/api/platform`; legacy `/api` contracts remain available. Mobile files and persistent databases were not modified.
 
-## Contrats
+| Boundary | Files / responsibility |
+|---|---|
+| Authentication and routes | web/src/App.tsx and api.ts; session-generation cancellation, 401 invalidation, per-principal page unmounts |
+| Design foundation | components/WorkspaceShell.tsx, PlatformUI.tsx, workspace.css; feature styling experience.css; Cairo/Tajawal local fonts |
+| Operational web | Dashboard.tsx, Pilgrims.tsx, Programs.tsx, Monitoring.tsx |
+| Exercise workspace/media | ExerciseEditor.tsx, ExerciseMedia.tsx, media.ts and ExerciseEditor.css; multipart ingress backend/api/media.py and bounded validation backend/services/media.py; persistent filesystem assets |
+| Admin editors | Admin.tsx, ProgramEditor.tsx; immutable exercise-version references and all 14 days |
+| Compatibility | Cohorts.tsx; LegacyPrograms.tsx and Workspace.ProgramBuilder for older drafts |
+| API | backend/api/platform.py; legacy routes/enrollment/downloads remain included |
+| Domain services | platform_content.py, allocation.py, platform_journeys.py, platform_notifications.py, reminders.py, plus existing workflow.py |
+| Persistence/validation | backend/models/platform.py and schemas/platform.py; additive migrations 0004–0005 after frozen 0001–0003 |
+| Verification | backend/tests/test_platform.py, web/tests/platform.spec.ts and existing browser cases; tools/verify_platform.py manages disposable stacks |
 
-OpenAPI dynamique : `http://127.0.0.1:8000/docs`, schéma `http://127.0.0.1:8000/openapi.json`. Tous les endpoints métier sont sous `/api`.
+## Domain decisions
 
-| Opération | Endpoint | Autorisation |
-|---|---|---|
-| Connexion staff | POST `/auth/login` | E-mail/mot de passe |
-| Dossiers / fiche | GET `/pilgrims`, `/pilgrims/{id}` | Admin tous ; encadrant affectés |
-| Alertes / suivi | GET `/alerts`, POST `/alerts/{id}/interventions` | Même périmètre |
-| T0/T1 | POST `/pilgrims/{id}/assessments` | Périmètre + habilitation explicite |
-| Catalogue / attribution | GET `/programs`, POST `/pilgrims/{id}/program` | Staff, suspension respectée |
-| Absences | POST `/follow-up/inactivity` | Staff, périmètre, idempotence des alertes ouvertes |
-| Audit, règles, IA | GET `/audit`, `/rules`, `/ai/metrics` | Staff, audit filtré |
-| Comptes, affectations | `/users`, `/pilgrims/{id}/assignment` | Admin |
-| Entrée démo mobile | POST `/demo/mobile-login` | `DEMO_MODE=true`, compte démo authentifié, dossier 1 fixe |
-| Dossier mobile | GET `/mobile/{id}` | Jeton pèlerin du même dossier |
-| Consentement / état | POST `/mobile/{id}/consent`, `/checkin` | Même dossier |
-| Déclaration | POST `/mobile/{id}/sessions/{sid}/report` | Consentement, séance non déclarée, absence de suspension |
-| Danger immédiat | POST `/mobile/{id}/danger` | Même dossier, aucun score inventé |
+Five concrete content kinds share an immutable version lifecycle: exercises, questionnaires, assessments, categories and templates. LibraryItem holds identity/archive/revision; LibraryVersion snapshots definition, approval and author. Submitted questionnaires/assessments snapshot definitions. Programs copy template definitions; changes do not mutate the source or another pilgrim. Session prescriptions retain exercise-version IDs and snapshots.
 
-Rapport : `{rpe:0..10,pain:0..10,elapsed_seconds:0..86400,danger_signs:[]}`. Réponse : rapport, décisions explicables et état de suspension. Une contrainte unique protège contre les doubles rapports ; PostgreSQL verrouille le dossier et la séance pendant la transaction.
+Capacity is a hard 49 directly responsible pilgrims per active supervisor. Cohort co-supervision preserves existing access but does not consume another direct allocation slot. Ordered PostgreSQL supervisor-row locks and SQLite writer transactions serialize allocation; a FIFO waiting table retains unallocated pilgrims and notifies administrators. Reassignment and deactivation preserve history and safe ownership.
 
-## Sécurité et frontières
+JourneySession groups exercises into a daily session. Activation also creates compatible legacy exercise/session records for the existing mobile client. Counts exclude bridged duplicates, distinguish interrupted from completed, and keep missing condition/results missing. Legacy reports synchronize journey state without fabricating new measurements.
 
-- Deux rôles staff : ADMIN et ENCADRANT. `clinical_authority` est une habilitation distincte, jamais déduite du rôle.
-- Hachage Argon2, JWT HS256 avec audience/émetteur/expiration de deux heures, vérification de l'état actif à chaque appel staff. Sans secret configuré, une clé aléatoire par processus invalide les jetons au redémarrage.
-- Secrets dans l'environnement ; pas de secret serveur dans le frontend. CORS limité aux origines locales documentées.
-- Les objets sont autorisés avant consultation/mutation. Les jetons mobiles n'accèdent pas aux routes staff.
-- Audit append-only via l'API : consentement, séances, règles, usages IA, interventions, affectations et comptes.
-- Les alertes sont les notifications internes ; l'application n'envoie aucun SMS ni message à un service tiers.
-- Les paramètres de demo et comptes connus rendent ce MVP **impropre à une exposition publique en l'état**. Ajouter HTTPS, gestion d'identité réelle, renouvellement/révocation de jetons, limitation de débit, sauvegardes, rétention, revue de sécurité et procédure clinique avant toute utilisation réelle.
+Assessment cycles allow repeated initial/final results. Comparisons require compatible keys/types/units; incompatible or absent measurements receive an explanation instead of a fabricated zero or universal readiness score. Category rules only suggest; a supervisor records the final decision. Safety/classification content requires explicit professional approval, separate from ADMIN role.
 
-## Offline mobile
+Alerts retain legacy severity/open-closed behavior plus acknowledgement/escalation/resolution events. Closing never lifts suspension. Messages and in-app notifications are scoped to responsible/authorized participants. External delivery attempts remain visibly blocked until configured providers exist.
 
-Cache local limité au dossier fictif, horodatages conservés. Une séance ne démarre pas hors connexion. Les rapports non transmis et les signes de danger sont conservés pour réessai explicite. Le mobile distingue « sauvegardé localement » et « transmis ». Un arrêt local est persistant ; il n'attend pas une prédiction IA. Le stockage SharedPreferences n'est prévu que pour les données fictives de cette compétition ; un stockage chiffré sera nécessaire pour des données réelles.
+Reminder dispatch uses durable per-session markers and schedule timezone snapshots. The admin endpoint and tools/dispatch_reminders.py perform one committed dispatch; external scheduling is a deployment responsibility.
 
-## Limites assumées
+## Safety and limits
 
-SQLite est un mode de développement, pas une substitution au déploiement PostgreSQL. L'exécution planifiée de R5 est à brancher sur un ordonnanceur ; le MVP fournit un endpoint déclenchable et un bouton. Les séances manquées sont inférées par les jours sans déclaration ; aucune politique de calendrier médical n'est inventée. L'arabe web couvre navigation et direction RTL ; la traduction intégrale du contenu professionnel reste à compléter. La voix darija utilise le moteur TTS de l'appareil, avec disponibilité et qualité variables ; l'interface de transcription est définie mais non activée. Les pictogrammes d'activités sont explicites, sans tutoriel gestuel non validé. L'habilitation est initialisée par le jeu de démonstration ; pas de libre élévation de droits via l'Admin.
+Consent, active staff, staff/pilgrim token separation, direct/cohort access and explicit professional authority remain server-enforced. Locked dossier refreshes avoid stale suspension/consent decisions. Intake edits preserve unrelated draft data. CSV values are formula-neutralized, and account changes abort/discard prior requests. The API handles empty/non-JSON failures and clears sessions on 401.
+
+Tests verify migrations, legacy compatibility, version isolation, permissions and independent SQLite allocation. Live PostgreSQL concurrency is not yet verified. Existing demo deployment still needs production identity/recovery/revocation, HTTPS, rate controls, stable secrets, backups/restore and privacy/retention policies before real data. Existing safety rules remain pending professional validation; software tests grant no clinical approval.
+
+See API_CONTRACTS.md, TASKS.md and VERIFICATION.md for contracts, current completion evidence and exact limitations.

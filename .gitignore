@@ -10,9 +10,12 @@ build/
 local.properties
 *.log
 tmp/
+var/media/
 mobile/android/key.properties
 mobile/.flutter-plugins-dependencies
 .impeccable-runtime/
 *.tsbuildinfo
 web/test-results/
 web/playwright-report/
+# Generated design review captures; keep design metadata in version control.
+.impeccable/review/

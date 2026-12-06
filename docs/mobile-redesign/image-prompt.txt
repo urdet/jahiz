@@ -1,0 +1,6 @@
+Built-in ImageGen; generated 2026-11-18.
+
+Create a polished editorial illustration for JAHIZ, an Arabic mobile app for older Moroccan pilgrims preparing for Hajj. Landscape 3:2 composition. An older Moroccan man age 65 with short grey beard, wearing modest cream long-sleeve athletic clothing and dark emerald trousers, sitting upright on a sturdy simple chair, feet flat on floor, in a quiet warm ivory room, looking calmly ahead. Full figure including feet and chair. A small potted plant and soft arched window in background. Refined realistic illustrated style, crisp professional health app illustration, warm natural daylight, palette deep emerald #075B42, ivory #FAF7F0, small muted gold accents. No text, no letters, no logos, no arrows, no instruction steps, no interface, no play button. Single scene, anatomy accurate. This is an illustrative session cover, not a medical instruction diagram.
+
+Original generated file: C:/Users/elant/.codex/generated_images/01a1ee1f-2500-7d52-afd4-e73c8e3ef0fa/exec-a1fa5b21-647b-4aba-803f-f4bf70f1d68b.png
+Bundled final asset: mobile/assets/images/exercise.webp

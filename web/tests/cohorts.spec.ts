@@ -1,0 +1,45 @@
+import {test,expect} from '@playwright/test';
+
+const disposable=!!process.env.JAHIZ_TEST_URL&&process.env.JAHIZ_PLATFORM_QA_DISPOSABLE==='1';
+test.skip(!disposable,'Set JAHIZ_TEST_URL and JAHIZ_PLATFORM_QA_DISPOSABLE=1 for a disposable synthetic backend.');
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('jahiz.language','ar'))});
+
+test('homepage links to staff space and administrator assigns a registered pilgrim to a shared cohort',async({page,request})=>{
+ const name='حاج اختبار '+Date.now();
+ const registered=await request.post('/api/enrollment/register',{data:{email:'cohort-'+Date.now()+'@example.test',password:'Example-Secure-2026!',name,age:65,city:'الرباط',consent:true,intake:{objectives:'تحضير للحج',mobility:'المشي دون مساعدة',health_declarations:'لا يوجد',source_note:'تصريح الحاج للاختبار'}}});
+ expect(registered.ok()).toBeTruthy();
+ const pilgrimId=(await registered.json()).pilgrim_id;
+ await page.goto('/');
+ await expect(page.getByRole('heading',{level:1})).toContainText('لتحضير رحلة الحج');
+ await page.getByRole('navigation',{name:'القائمة الرئيسية'}).getByRole('button',{name:'فضاء المختص',exact:true}).click();
+ await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('admin@jahiz.example');
+ await page.getByLabel('كلمة المرور',{exact:true}).fill('Jahiz-Demo-2026!');
+ await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).click();
+ await expect(page).toHaveURL(/#dashboard$/);
+ await page.evaluate(()=>{window.location.hash='cohorts'});
+ await expect(page.getByRole('heading',{name:'مجموعات الإشراف',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'إنشاء فئة',exact:true}).click();
+ await page.getByLabel('اسم الفئة',{exact:true}).fill('فئة '+name);
+ await page.getByLabel('احتياجات الفئة وأهدافها').fill('تحضير بإشراف مشترك بعد مراجعة الاستبيان');
+ await page.locator('select[multiple]').selectOption(['2','3']);
+ await page.getByRole('button',{name:'إضافة حصة',exact:true}).click();
+ const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,16);
+ await page.getByLabel('التاريخ والوقت المحلي').fill(tomorrow);
+ await page.getByLabel('المدة بالثواني').fill('90');
+ await page.getByRole('button',{name:'حفظ الفئة والجدول'}).click();
+ const card=page.locator('.cohort-grid article').filter({has:page.getByRole('heading',{name:'فئة '+name,exact:true})});
+ await card.locator('select').selectOption({label:name});
+ await card.getByRole('button',{name:'مراجعة الاستبيان'}).click();
+ await expect(page).toHaveURL(new RegExp('#pilgrims/'+pilgrimId+'$'));
+ await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+ await expect(page.getByText('تحضير للحج',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{window.location.hash='cohorts'});
+ await expect(card).toBeVisible();
+ await card.locator('select').selectOption({label:name});
+ await card.getByRole('button',{name:'تعيين للفئة',exact:true}).click();
+ await expect(card.getByText('1 حجاج · 2 مختصين')).toBeVisible();
+ await expect(card.getByRole('button',{name,exact:true})).toBeVisible();
+ await page.screenshot({path:'../.impeccable/review/final/cohorts-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});

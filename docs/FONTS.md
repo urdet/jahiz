@@ -1,5 +1,7 @@
 # Typographie JAHIZ
 
+> Historical typography note. Current implemented web fonts are Cairo headings and Tajawal body; see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Regular/medium/bold Tajawal are locally served from web/public/fonts with their SIL license; tools/fetch_web_fonts.py records official sources/hashes. Mobile font assets and code remain unchanged.
+
 - **Manrope variable**, pour le français, les titres et les données du dashboard.
 - **Cairo variable**, pour l'arabe du dashboard et toute l'application Flutter.
 

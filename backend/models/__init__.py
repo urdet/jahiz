@@ -23,6 +23,7 @@ class Pilgrim(Base):
     suspended:Mapped[bool]=mapped_column(Boolean,default=False)
     program_id:Mapped[int|None]=mapped_column(ForeignKey('programs.id'))
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    intake:Mapped[dict|None]=mapped_column(JSON,nullable=True)
 class SupervisorAssignment(Base):
     __tablename__='supervisor_assignments'
     __table_args__=(UniqueConstraint('pilgrim_id'),)
@@ -60,6 +61,7 @@ class Session(Base):
     scheduled_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
     status:Mapped[str]=mapped_column(String(20),default='planned')
     target_seconds:Mapped[int|None]=mapped_column(Integer)
+    instructions:Mapped[str|None]=mapped_column(String(1000),nullable=True)
 class SessionReport(Base):
     __tablename__='session_reports'
     id:Mapped[int]=mapped_column(primary_key=True)
@@ -116,3 +118,48 @@ class DailyCheckin(Base):
     pilgrim_id:Mapped[int]=mapped_column(ForeignKey('pilgrims.id'))
     state:Mapped[str]=mapped_column(String(20))
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class ProgramPlan(Base):
+    __tablename__='program_plans'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    pilgrim_id:Mapped[int]=mapped_column(ForeignKey('pilgrims.id'))
+    author_id:Mapped[int]=mapped_column(ForeignKey('users.id'))
+    name:Mapped[str]=mapped_column(String(150))
+    objectives:Mapped[str]=mapped_column(String(2000))
+    weeks:Mapped[int]=mapped_column(Integer)
+    schedule:Mapped[list]=mapped_column(JSON)
+    status:Mapped[str]=mapped_column(String(20),default='draft')
+    revision:Mapped[int]=mapped_column(Integer,default=1)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class PilgrimAccount(Base):
+    __tablename__='pilgrim_accounts'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    email:Mapped[str]=mapped_column(String(180),unique=True)
+    password_hash:Mapped[str]=mapped_column(String(255))
+    pilgrim_id:Mapped[int]=mapped_column(ForeignKey('pilgrims.id'),unique=True)
+class Cohort(Base):
+    __tablename__='cohorts'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    name:Mapped[str]=mapped_column(String(150))
+    description:Mapped[str]=mapped_column(String(2000))
+    weeks:Mapped[int]=mapped_column(Integer)
+    schedule:Mapped[list]=mapped_column(JSON,default=list)
+    revision:Mapped[int]=mapped_column(Integer,default=1)
+class CohortSupervisor(Base):
+    __tablename__='cohort_supervisors'
+    __table_args__=(UniqueConstraint('cohort_id','supervisor_id'),)
+    id:Mapped[int]=mapped_column(primary_key=True)
+    cohort_id:Mapped[int]=mapped_column(ForeignKey('cohorts.id'))
+    supervisor_id:Mapped[int]=mapped_column(ForeignKey('users.id'))
+class CohortMember(Base):
+    __tablename__='cohort_members'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    cohort_id:Mapped[int]=mapped_column(ForeignKey('cohorts.id'))
+    pilgrim_id:Mapped[int]=mapped_column(ForeignKey('pilgrims.id'),unique=True)
+
+# Import additive models so Alembic and isolated test databases share one metadata.
+from backend.models.platform import (LibraryItem, LibraryVersion, QuestionnaireResponse,
+    AssessmentResult, CategoryDecision, IndividualProgram, JourneySession, SessionEvent,
+    JourneyReport, WaitingEntry, PlatformSetting, AlertEvent, Message, Notification,
+    NotificationDelivery, ExerciseVersionLink, ReminderDispatch)

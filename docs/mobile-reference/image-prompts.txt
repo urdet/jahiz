@@ -1,0 +1,14 @@
+Tool: built-in ImageGen. Generated and edited on 2026-11-18.
+Final bundled asset: mobile/assets/images/exercise-reference.webp (RGBA, native alpha).
+
+Generation prompt:
+Create ONLY a landscape 3:2 exercise illustration asset for an Arabic Hajj preparation mobile app, matching a restrained flat pictogram illustration. Dark solid emerald background #123B35. In center an elderly male pilgrim with a small round cream-colored head/cap, terracotta/rust tunic, cream trousers and simple dark shoes, seated on a simple thin gold/ochre sturdy chair, viewed 3/4 from side, poised to stand. Entire body and chair visible with generous empty margin around the subject. Very simple clean flat fills, rounded limbs, no facial details, no photorealism, no gradients, no shadows, no extra objects, no text, no arrows, no logo, no play icon, no UI frame. Colors only emerald, muted ochre gold #C58B24, warm ivory #F7F0E2, terracotta #BC6135. Keep subject compact in central two thirds, elegant calm accessible health app graphic.
+
+Alpha edit prompt:
+Remove the entire dark green background and its gradient from this illustration, making it genuinely transparent. Preserve ONLY the elderly man and gold chair, including the whole head, body, hands, trousers, feet, and chair legs. Preserve the existing flat shapes, composition, exact subject proportions and emerald/gold/cream/terracotta branding. No text, no added shapes, no white matte, no shadow, no play button. The existing drawing is a UI asset for a patterned green background. Output with real alpha transparency.
+
+Originals retained under:
+C:/Users/elant/.codex/generated_images/01a1ee1f-2500-7d52-afd4-e73c8e3ef0fa/exec-34ad09a0-9a09-4773-addf-689e60ec9126.png
+C:/Users/elant/.codex/generated_images/01a1ee1f-2500-7d52-afd4-e73c8e3ef0fa/exec-15c56853-dcc5-4f74-baa4-05ba8540548a.png
+
+Supplied logos retain their original provenance recorded in docs/mobile-redesign.md. Reference crops in this directory are QA evidence from the user-supplied board, not production app assets.

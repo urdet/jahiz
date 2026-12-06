@@ -1,5 +1,9 @@
 # JAHIZ — جاهز
 
+> Full admin/supervisor web and additive backend implemented under the 2026-12-04 follow-up. Current [product](docs/PRODUCT.md), [design](docs/DESIGN_SYSTEM.md), [contracts](docs/API_CONTRACTS.md), [status](docs/TASKS.md) and [verification](docs/VERIFICATION.md). Apply migrations through0005 before launch. Existing mobile and retained data are preserved; earlier deployment notes below remain contextual.
+
+Nouveau parcours : [inscription, questionnaire et groupes supervisés](docs/enrollment-and-cohorts.md). La page publique est à `/`, l’espace professionnel à `/#login`. Appliquer `alembic -c backend/alembic.ini upgrade head` avant de lancer la nouvelle version.
+
 MVP intégré de préparation fonctionnelle des pèlerins : **Flutter Android**, **React / TypeScript / Tailwind / composants shadcn**, **FastAPI / SQLAlchemy / PostgreSQL**. Données exclusivement fictives. Aucun diagnostic ni prescription automatisée.
 
 Le parcours prioritaire fonctionne sur une séance de **simulation**, sans durée d'exercice inventée : consultation mobile → déclaration RPE/NRS → R4 ou arrêt → alerte explicable → intervention humaine tracée.
@@ -23,11 +27,31 @@ Dans un second terminal :
 
 ```powershell
 cd web
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 
 Dashboard : **http://127.0.0.1:5173**. Documentation API : **http://127.0.0.1:8000/docs**.
+
+## Exercise editor and uploaded media
+
+Admin → مكتبة التمارين → إضافة تمرين / تعديل. The editor has four sections, a live phone preview and section navigation and Review saving. In الوسائط, choose files from your PC or paste a YouTube/direct media link. JPEG/PNG/WebP: 10 MiB; GIF: 20 MiB; MP4/WebM: 100 MiB. Install the updated backend requirements or rebuild the API/web images. No new migration is required for media uploads.
+
+Local uploads persist in `var/media/` or `JAHIZ_MEDIA_DIR`. Compose uses the additional `exercise_media` volume. Preserve/back up this volume alongside the database. See [exercise workspace](docs/exercise-editor.md).
+
+## Current verification and reminders
+
+```powershell
+.\.venv\Scripts\python -m pytest backend/tests -q
+cd web
+npm.cmd run build
+cd ..
+.\.venv\Scripts\python tools/verify_platform.py
+```
+
+The browser runner creates, migrates and seeds its own synthetic database and stops only its own servers. Never aim mutating browser tests at retained data. Screenshots: `.impeccable/review/final/`.
+
+For daily reminders, schedule `.venv\Scripts\python tools/dispatch_reminders.py` with an explicitly selected `DATABASE_URL` after migration. It dispatches once per invocation with durable duplicate protection and timezone handling. Administrators can also dispatch today's reminders in Settings. Email/push need configured providers; the current external delivery status is blocked.
 
 ## PostgreSQL avec Docker Compose
 
@@ -64,7 +88,7 @@ adb reverse tcp:8000 tcp:8000
 flutter run --dart-define=API_URL=http://127.0.0.1:8000/api
 ```
 
-L'APK générée se trouve dans `mobile/build/app/outputs/flutter-apk/app-debug.apk` et utilise **192.168.137.1:8000**. La configuration est dans `JahizApi.base` de `mobile/lib/main.dart`. Pour changer d'adresse, utiliser `--dart-define=API_URL=…` et reconstruire l'application. Pour un émulateur : `http://10.0.2.2:8000/api`. Pour un téléphone avec redirection USB : `flutter build apk --debug --dart-define=API_URL=http://127.0.0.1:8000/api`.
+L'APK générée se trouve dans `mobile/build/app/outputs/flutter-apk/app-debug.apk` et la derni?re compilation de livraison utilise **127.0.0.1:8000 via USB** (`adb reverse tcp:8000 tcp:8000`). La configuration est dans `JahizApi.base` de `mobile/lib/main.dart`. Pour changer d'adresse, utiliser `--dart-define=API_URL=…` et reconstruire l'application. Pour un émulateur : `http://10.0.2.2:8000/api`. Pour un téléphone avec redirection USB : `flutter build apk --debug --dart-define=API_URL=http://127.0.0.1:8000/api`.
 
 Le HTTP local est autorisé uniquement dans la variante **debug**. Une version de production doit utiliser HTTPS. Compilation Android : `flutter build apk --debug`.
 

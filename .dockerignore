@@ -4,6 +4,7 @@ web/dist
 mobile
 documents
 tmp
+var/media
 *.db
 .git
 .env
