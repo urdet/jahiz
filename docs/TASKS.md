@@ -32,3 +32,7 @@ Implemented the professional split-panel exercise editor with four sections, liv
 Explicit professional validation remains necessary for exercise/assessment/category content and existing safety rules. ADMIN alone does not confer this authority. Closing an alert never resumes exercise. No new clinical thresholds, automatic eligibility decisions or exercise doses were invented.
 
 Production identity/recovery/revocation, HTTPS, secret rotation, backups and privacy/retention remain deployment responsibilities before real data. New professional forms are Arabic; existing navigation language choices are preserved, without claiming complete French/English translation.
+
+## Mobile follow-up
+
+The redesigned Flutter workspace integrates the scoped overview, grouped and legacy sessions, versioned questionnaire, safety, messages and progress routes. Staff dossier check-ins and reported exercise measurements use the same stored records. Install migration 0006 before deploying the new mobile client. See mobile/README.md for runtime configuration and platform storage behavior.

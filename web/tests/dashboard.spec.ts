@@ -1,3 +1,4 @@
+import {selectValue} from './select-option';
 import {test,expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
@@ -11,7 +12,7 @@ async function login(page:Page){
  await page.getByLabel('كلمة المرور',{exact:true}).fill('Jahiz-Demo-2026!');
  await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).click();
  await expect(page).toHaveURL(/#dashboard$/);
- await expect(page.getByRole('heading',{name:/مرحباً،\s*Salma/})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'لوحة الإشراف',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'الأولوية الآن',exact:true})).toBeVisible();
 }
 
@@ -36,9 +37,9 @@ test('encadrant can inspect, filter and record an intervention',async({page})=>{
  await expect(initial.locator('dd').first()).toHaveText(/^\d+(\.\d+)?$/);
  await page.evaluate(()=>{window.location.hash='alerts'});
  await expect(page.getByRole('heading',{name:'مركز التنبيهات',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'فتح المتابعة',exact:true}).first().click();
+ await page.getByRole('button',{name:/^متابعة تنبيه/}).first().click();
  const dialog=page.getByRole('dialog');
- await dialog.getByRole('combobox',{name:'الإجراء',exact:true}).selectOption('contacted');
+ await selectValue(dialog.getByRole('combobox',{name:'الإجراء',exact:true}),'contacted');
  const note='Contact de démonstration, suivi consigné par le navigateur '+Date.now()+'.';
  await dialog.getByRole('textbox',{name:'ملاحظة المتابعة',exact:true}).fill(note);
  const refreshed=page.waitForResponse(response=>response.request().method()==='GET'&&response.url().endsWith('/api/platform/alerts'));
@@ -47,7 +48,7 @@ test('encadrant can inspect, filter and record an intervention',async({page})=>{
  await expect(dialog).toHaveCount(0);
  await expect(page.locator('.jz-notice[role=status]')).toContainText('سُجّلت المتابعة');
  await expect(page.getByText('جارٍ تحميل البيانات…',{exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'فتح المتابعة',exact:true}).first().click();
+ await page.getByRole('button',{name:/^متابعة تنبيه/}).first().click();
  await expect(page.getByRole('dialog').getByText(note,{exact:true})).toBeVisible();
  await page.keyboard.press('Escape');
 });
@@ -63,9 +64,9 @@ test('mobile web navigation, Arabic direction and no viewport overflow',async({p
  await expect(page).toHaveURL(/#programs$/);
  await expect(page.getByRole('heading',{name:'برامج التحضير',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'فتح القائمة',exact:true})).toHaveAttribute('aria-expanded','false');
- await page.getByRole('combobox',{name:'لغة الواجهة',exact:true}).selectOption('fr');
+ await selectValue(page.getByRole('combobox',{name:'لغة الواجهة',exact:true}),'fr');
  await expect(page.locator('html')).toHaveAttribute('dir','ltr');
- await page.getByRole('combobox',{name:'Langue de l’interface',exact:true}).selectOption('ar');
+ await selectValue(page.getByRole('combobox',{name:'Langue de l’interface',exact:true}),'ar');
  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });

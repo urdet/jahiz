@@ -1,7 +1,8 @@
 """Idempotent, explicitly invoked synthetic dataset. Never runs in app startup."""
 from datetime import timedelta
-from sqlalchemy import select
+from sqlalchemy import select, text
 from backend.core.database import SessionLocal
+from backend.core.seed_sequences import ALIGN_DEMO_SEQUENCES
 from backend.core.security import passwords
 from backend.models import User,Pilgrim,SupervisorAssignment,Exercise,Program,Session,SessionReport,Assessment,RuleConfiguration,utcnow
 from backend.rules.engine import CONFIG
@@ -38,6 +39,8 @@ def seed(db):
     reports[-1].pain=4; db.flush(); execute(db,p)
     execute(db,db.get(Pilgrim,3),inactive_days=3)
     execute(db,db.get(Pilgrim,8),inactive_days=3)
+    if db.get_bind().dialect.name == 'postgresql':
+        db.execute(text(ALIGN_DEMO_SEQUENCES))
     db.commit()
 if __name__=='__main__':
     with SessionLocal() as db: seed(db)

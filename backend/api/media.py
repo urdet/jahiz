@@ -10,7 +10,7 @@ from python_multipart import MultipartParser
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import parse_options_header
 from starlette.concurrency import run_in_threadpool
-from backend.core.security import admin
+from backend.core.security import can_create_exercises, staff
 from backend.services.media import ALLOWED, MAX_BODY, media_root, validate_content
 
 router = APIRouter(prefix='/platform/media', tags=['Exercise media'])
@@ -20,7 +20,9 @@ NAME = re.compile(r'^[0-9a-f]{32}\.(jpg|png|webp|gif|mp4|webm)$')
 @router.post('/upload', openapi_extra={'requestBody': {'required': True, 'content': {
     'multipart/form-data': {'schema': {'type': 'object', 'required': ['file'],
         'properties': {'file': {'type': 'string', 'format': 'binary'}}}}}}})
-async def upload(request: Request, user=Depends(admin)):
+async def upload(request: Request, user=Depends(staff)):
+    if not can_create_exercises(user):
+        raise HTTPException(403, 'Exercise upload requires a delegated supervisor or administrator')
     content_type, options = parse_options_header(request.headers.get('content-type', ''))
     boundary = options.get(b'boundary')
     if content_type != b'multipart/form-data' or not boundary or len(boundary) > 200:

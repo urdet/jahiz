@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 CONFIG = json.loads((Path(__file__).resolve().parents[2] / 'shared/rules/v1.json').read_text(encoding='utf-8'))
 
-def evaluate(reports=(), *, danger_signs=(), inactive_days=0, t0=None, t1=None, goal=None, config=None):
+def evaluate(reports=(), *, danger_signs=(), observed_pain=None, inactive_days=0, t0=None, t1=None, goal=None, config=None):
     cfg = config or CONFIG
     rules = {r['id']: r for r in cfg['rules']}
     decisions = []
@@ -11,8 +11,9 @@ def evaluate(reports=(), *, danger_signs=(), inactive_days=0, t0=None, t1=None, 
         decisions.append(dict(rule=rule, action=action, priority=priority, reason=reason, version=cfg['version'], validation_status=cfg['status'], **extra))
     if danger_signs:
         add('STOP','SUSPEND','critical','Signe de danger déclaré : arrêt immédiat et contact humain.',signs=list(danger_signs))
-    if reports and reports[-1]['pain'] >= rules['R4']['nrs_min']:
-        add('R4','SUSPEND','critical',f"Douleur NRS {reports[-1]['pain']}/10 ≥ {rules['R4']['nrs_min']}/10 : suspendre l’exercice et alerter le professionnel référent.")
+    pain = observed_pain if observed_pain is not None else reports[-1]['pain'] if reports else None
+    if pain is not None and pain >= rules['R4']['nrs_min']:
+        add('R4','SUSPEND','critical',f"Douleur NRS {pain}/10 ≥ {rules['R4']['nrs_min']}/10 : suspendre l’exercice et alerter le professionnel référent.")
     if decisions:
         return decisions
     if reports:

@@ -31,7 +31,7 @@ def exercise(c):
 
 
 def definition(vid):
-    return {'days': [{'day': n, 'sessions': ([{'key': 'morning', 'name': 'حصة تحضير', 'time': '09:00',
+    return {'days': [{'day': n, 'sessions': ([{'key': 'morning', 'name': 'حصة تحضير', 'time': '00:00',
              'exercises': [{'exercise_version_id': vid, 'parameters': {'count': 5}, 'rest_seconds': 30}]}] if n == 1 else [])} for n in range(1, 15)]}
 
 
@@ -110,6 +110,38 @@ def test_assessment_cycles_comparison_and_approved_category_rules(env):
     selected = post(c, '/pilgrims/1/category', {'category_id': category['id'], 'note': 'قرار المشرف مع المشارك'}, 2)
     assert selected['category_version_id'] == category['current_version_id']
     assert c.get('/api/platform/pilgrims/11/comparison', headers=auth(2)).status_code == 404
+
+
+def test_activation_resolves_only_matching_approved_exercise_snapshot(env):
+    c, _ = env
+    consent(c)
+    item = post(c, '/library/exercises', {'name': 'تمرين محفوظ في المسودة',
+        'definition': {'instructions': 'التعليمات الأصلية',
+            'measurements': [{'key': 'count', 'label': 'التكرار', 'type': 'repetitions'}]}})
+    programme = post(c, '/pilgrims/1/programs', {'name': 'مسودة برنامج',
+        'definition': definition(item['current_version_id']),
+        'start_date': date.today().isoformat()}, 2)
+    edit_url = f"/api/platform/library/exercises/{item['id']}"
+    edited = c.patch(edit_url, headers=auth(1), json={'revision': item['revision'],
+        'definition': {**item['definition'], 'instructions': 'تعليمات مختلفة'}})
+    assert edited.status_code == 200, edited.text
+    other = post(c, f"/library/exercises/{item['id']}/approve", {'note': 'مراجعة الإصدار المختلف'}, 2)
+    endpoint = f"/api/platform/programs/{programme['id']}/activate"
+    blocked = c.post(endpoint, headers=auth(2), json={})
+    assert blocked.status_code == 409
+    assert 'تمرين محفوظ في المسودة' in blocked.json()['detail']
+    unchanged = c.get(f"/api/platform/programs/{programme['id']}", headers=auth(2)).json()
+    assert unchanged['definition'] == programme['definition']
+    restored = c.patch(edit_url, headers=auth(1), json={'revision': other['revision'],
+        'definition': item['definition']})
+    assert restored.status_code == 200, restored.text
+    approved = post(c, f"/library/exercises/{item['id']}/approve", {'note': 'مراجعة الإصدار المطابق'}, 2)
+    active = c.post(endpoint, headers=auth(2), json={})
+    assert active.status_code == 200, active.text
+    entry = active.json()['definition']['days'][0]['sessions'][0]['exercises'][0]
+    assert entry['exercise_version_id'] == approved['current_version_id']
+    session = c.get('/api/platform/sessions?pilgrim_id=1', headers=auth(2)).json()['items'][0]
+    assert session['prescription'][0]['exercise_version_id'] == approved['current_version_id']
 
 
 def test_personal_program_session_alert_message_notification_workflow(env):

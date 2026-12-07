@@ -1,3 +1,4 @@
+from backend.core.security import can_create_exercises
 """Additive, authenticated admin/supervisor APIs. Legacy mobile contracts remain intact."""
 import copy
 from datetime import date, datetime, timezone
@@ -26,7 +27,10 @@ from backend.services.platform_content import (KINDS, CLINICAL_KINDS, require_ki
     version, validate_definition, item_record, add_version, validate_answers, validate_parameters)
 from backend.services.platform_notifications import (settings, DEFAULT_SETTINGS, notify,
     notify_admins, notify_responsible)
-from backend.services.platform_journeys import compare, suggestions, generate_sessions
+from backend.services.mobile_writes import mobile_write, receipt_key
+from backend.services.mobile_schedule import effective_status, available_actions, calendar
+from backend.services import mobile_views
+from backend.services.platform_journeys import compare, suggestions, generate_sessions, resolve_program_approvals
 
 router = APIRouter(prefix='/platform', tags=['Preparation platform'])
 
@@ -69,18 +73,15 @@ def program_record(db, row):
 
 
 def effective_session_status(db, row):
-    if row.status in ('completed', 'interrupted'):
-        return row.status
-    legacy = [db.get(Session, sid) for sid in row.legacy_session_ids]
-    if legacy and all(s and s.status in ('completed', 'stopped') for s in legacy):
-        return 'interrupted' if any(s.status == 'stopped' for s in legacy) else 'completed'
-    return row.status
+    return effective_status(db, row)
 
 
 def session_record(db, row):
     result = record(row)
     result['status'] = effective_session_status(db, row)
-    result['missed'] = result['status'] in ('planned', 'paused') and row.scheduled_at.date() < utcnow().date()
+    when, zone = calendar(db, row)
+    result['scheduled_at'] = when
+    result['missed'] = result['status'] in ('planned', 'paused', 'resting') and when.date() < utcnow().astimezone(zone).date()
     result['events'] = [record(e) for e in db.scalars(select(SessionEvent).where(SessionEvent.session_id == row.id).order_by(SessionEvent.id))]
     report = db.scalar(select(JourneyReport).where(JourneyReport.session_id == row.id))
     result['report'] = record(report) if report else None
@@ -104,13 +105,18 @@ def session_counts(db, pid):
     """A grouped journey session is one session, even with many legacy exercise rows."""
     journeys = list(db.scalars(select(JourneySession).where(JourneySession.pilgrim_id == pid)))
     bridged = {sid for row in journeys for sid in row.legacy_session_ids}
-    rows = [(effective_session_status(db, s), s.scheduled_at) for s in journeys]
-    rows += [(s.status, s.scheduled_at) for s in db.scalars(select(Session).where(Session.pilgrim_id == pid)) if s.id not in bridged]
-    today = utcnow().date()
-    return {'completed': sum(status == 'completed' for status, _ in rows), 'total': len(rows),
-            'interrupted': sum(status in ('stopped', 'interrupted') for status, _ in rows),
-            'missed': sum(status in ('planned', 'paused', 'resting') and when.date() < today for status, when in rows),
-            'due': sum(when.date() <= today for _, when in rows)}
+    unbridged = [s for s in db.scalars(select(Session).where(Session.pilgrim_id == pid)) if s.id not in bridged]
+    result = dict(completed=0, total=0, interrupted=0, missed=0, due=0)
+    now = utcnow()
+    for row in [*journeys, *unbridged]:
+        status = effective_status(db, row)
+        when, zone = calendar(db, row)
+        result['total'] += 1
+        result['completed'] += status == 'completed'
+        result['interrupted'] += status == 'interrupted'
+        result['missed'] += status in ('planned', 'paused', 'resting') and when.date() < now.astimezone(zone).date()
+        result['due'] += when <= now
+    return result
 
 
 def summary(db, person):
@@ -150,8 +156,12 @@ def library_detail(kind: str, item_id: int, user=Depends(staff), db: DBSession =
 
 
 @router.post('/library/{kind}')
-def library_create(kind: str, body: LibraryCreate, user=Depends(admin), db: DBSession = Depends(get_db)):
+def library_create(kind: str, body: LibraryCreate, user=Depends(staff), db: DBSession = Depends(get_db)):
     require_kind(kind)
+    if user.role != 'ADMIN' and (kind != 'exercises' or not can_create_exercises(user)):
+        raise HTTPException(403, 'Exercise creation requires a delegated supervisor or administrator')
+    if user.role != 'ADMIN' and body.validation_status != 'pending':
+        raise HTTPException(422, 'New exercises must be submitted for professional review')
     approval_guard(user, kind, body.validation_status)
     definition = validate_definition(db, kind, body.definition)
     item = LibraryItem(kind=kind, name=body.name)
@@ -362,6 +372,7 @@ def pilgrim_detail(pid: int, user=Depends(staff), db: DBSession = Depends(get_db
             'sessions': [session_record(db, s) for s in sessions],
             'legacy_sessions': [record(s) for s in db.scalars(select(Session).where(Session.pilgrim_id == pid))],
             'reports': [record(r) for r in db.scalars(select(JourneyReport).join(JourneySession).where(JourneySession.pilgrim_id == pid).order_by(JourneyReport.id))],
+            'checkins': [record(c) for c in db.scalars(select(DailyCheckin).where(DailyCheckin.pilgrim_id == pid).order_by(DailyCheckin.id.desc()))],
             'legacy_reports': [record(r) for r in db.scalars(select(SessionReport).join(Session).where(Session.pilgrim_id == pid).order_by(SessionReport.id))],
             'alerts': [alert_record(db, a) for a in db.scalars(select(Alert).where(Alert.pilgrim_id == pid).order_by(Alert.id.desc()))],
             'messages': [record(m) for m in db.scalars(select(Message).where(Message.pilgrim_id == pid).order_by(Message.id))],
@@ -519,26 +530,30 @@ def program_update(program_id: int, body: ProgramUpdate, user=Depends(staff), db
 
 
 @router.post('/programs/{program_id}/activate')
-def program_activate(program_id: int, user=Depends(staff), db: DBSession = Depends(get_db)):
+def program_activate(program_id: int, revision: int | None = None, user=Depends(staff), db: DBSession = Depends(get_db)):
     if not user.clinical_authority:
-        raise HTTPException(403, 'Explicit professional authority is required to activate a program')
+        raise HTTPException(403, 'يتطلب تفعيل البرنامج تفويضًا مهنيًا صريحًا.')
     row = get_program(db, user, program_id)
     person = locked_person(db, user, row.pilgrim_id)
     if row.status != 'draft':
-        raise HTTPException(409, 'Program is already activated')
+        raise HTTPException(409, 'هذا البرنامج مفعّل بالفعل أو أُغلق.')
+    if revision is not None and row.revision != revision:
+        raise HTTPException(409, 'تغيّرت المسودة بعد حفظها. راجع آخر نسخة قبل التفعيل.')
     if not person.consent or person.suspended:
-        raise HTTPException(409, 'Consent and an unsuspended dossier are required')
+        raise HTTPException(409, 'يتطلب التفعيل موافقة الحاج وألا تكون التمارين معلّقة في ملفه.')
     if row.start_date < date.today():
-        raise HTTPException(409, 'Program start date must not be in the past')
+        raise HTTPException(409, 'تاريخ بداية البرنامج في الماضي. اختر اليوم أو تاريخًا لاحقًا ثم أعد التفعيل.')
     if db.scalar(select(IndividualProgram.id).where(IndividualProgram.pilgrim_id == person.id, IndividualProgram.status == 'active')):
-        raise HTTPException(409, 'Complete the current active program before activating another')
+        raise HTTPException(409, 'أتمم البرنامج النشط لهذا الحاج قبل تفعيل برنامج آخر.')
     validate_definition(db, 'templates', row.definition)
+    row.definition, approval_replacements = resolve_program_approvals(db, row.definition)
     generate_sessions(db, row)
     row.status = 'active'
     row.activated_at = utcnow()
     row.revision += 1
     notify(db, 'pilgrim', person.id, 'program_assigned', 'برنامجك جاهز', row.name, program_id=row.id)
-    audit(db, user.id, 'INDIVIDUAL_PROGRAM_ACTIVATED', person.id, program_id=row.id)
+    audit(db, user.id, 'INDIVIDUAL_PROGRAM_ACTIVATED', person.id, program_id=row.id,
+          approval_replacements=approval_replacements)
     commit(db)
     return program_record(db, row)
 
@@ -577,9 +592,16 @@ def sessions(pilgrim_id: int | None = None, status: str = '', user=Depends(staff
 
 
 def get_session(db, sid, pid=None):
-    row = db.scalar(select(JourneySession).where(JourneySession.id == sid).with_for_update())
-    if not row or (pid is not None and row.pilgrim_id != pid):
+    query = select(JourneySession.pilgrim_id).where(JourneySession.id == sid)
+    if pid is not None:
+        query = query.where(JourneySession.pilgrim_id == pid)
+    owner = db.scalar(query)
+    if owner is None:
         raise HTTPException(404, 'Session not found')
+    # Match mobile_write and safety: dossier first, then session.
+    db.scalar(select(Pilgrim.id).where(Pilgrim.id == owner).with_for_update())
+    row = db.scalar(select(JourneySession).where(JourneySession.id == sid)
+                    .with_for_update().execution_options(populate_existing=True))
     return row
 
 
@@ -591,7 +613,7 @@ def session_event(db, row, body, author=None):
         raise HTTPException(409, 'Session is already finished')
     if body.type == 'resume' and person.suspended:
         raise HTTPException(409, 'Suspension cannot be cleared by resuming a session')
-    if body.type != 'interrupt' and row.scheduled_at.date() > utcnow().date():
+    if body.type != 'interrupt' and calendar(db, row)[0] > utcnow():
         raise HTTPException(409, 'Cannot start, pause or rest a future session')
     if body.type == 'resume' and row.status not in ('paused', 'resting'):
         raise HTTPException(409, 'Only a paused or resting session may resume')
@@ -601,7 +623,7 @@ def session_event(db, row, body, author=None):
     if body.type == 'interrupt':
         for sid in row.legacy_session_ids:
             old = db.get(Session, sid)
-            if old and old.status == 'planned': old.status = 'stopped'
+            if old and old.status not in ('completed', 'stopped'): old.status = 'stopped'
         notify_responsible(db, person.id, 'session_interrupted', 'تم إيقاف حصة', body.reason, session_id=row.id)
     event = SessionEvent(session_id=row.id, **body.model_dump(), author_id=author)
     db.add(event)
@@ -626,7 +648,7 @@ def session_report(db, row, body, author=None):
         raise HTTPException(409, 'Session report is already recorded')
     if person.suspended:
         raise HTTPException(409, 'Program suspended; contact your supervisor')
-    if row.scheduled_at.date() > utcnow().date():
+    if calendar(db, row)[0] > utcnow():
         raise HTTPException(409, 'Cannot report a future session')
     legacy = [db.get(Session, sid) for sid in row.legacy_session_ids]
     if any(s and db.scalar(select(SessionReport.id).where(SessionReport.session_id == s.id)) for s in legacy):
@@ -646,7 +668,7 @@ def session_report(db, row, body, author=None):
         db.add(old_report)
     flush(db)
     before = set(db.scalars(select(Alert.id).where(Alert.pilgrim_id == person.id)))
-    decisions = execute(db, person, actor=author, report=old_report, danger_signs=body.danger_signs)
+    decisions = execute(db, person, actor=author, report=old_report, danger_signs=body.danger_signs, observed_pain=body.pain)
     flush(db)
     row.status = 'interrupted' if body.interrupted or person.suspended or row.status == 'interrupted' else 'completed'
     for old in legacy:
@@ -789,47 +811,67 @@ def dispatch_session_reminders(user=Depends(admin), db: DBSession = Depends(get_
     return result
 
 
-def mobile_person(db, p, pid):
+def mobile_person(db, p, pid, *, require_consent=True):
     mobile_access(p, pid)
     person = db.get(Pilgrim, pid)
     if not person:
         raise HTTPException(404, 'Pilgrim not found')
+    if require_consent and not person.consent:
+        raise HTTPException(409, 'Consent is required')
     return person
+
+
+@router.get('/mobile/{pid}/overview')
+def mobile_overview(pid: int, p=Depends(principal), db: DBSession = Depends(get_db)):
+    return mobile_views.overview(db, mobile_person(db, p, pid, require_consent=False))
+
+
+@router.get('/mobile/{pid}/progress')
+def mobile_progress(pid: int, cycle: int | None = Query(None, ge=1), p=Depends(principal), db: DBSession = Depends(get_db)):
+    person = mobile_person(db, p, pid)
+    return mobile_views.progress(db, person, cycle, session_counts(db, pid))
 
 
 @router.get('/mobile/{pid}/questionnaires')
 def mobile_questionnaires(pid: int, p=Depends(principal), db: DBSession = Depends(get_db)):
     mobile_person(db, p, pid)
-    items = [item_record(db, i) for i in db.scalars(select(LibraryItem).where(LibraryItem.kind == 'questionnaires', LibraryItem.archived == False))]
-    return {'items': [i for i in items if i['definition']['active']]}
+    return {'items': mobile_views.questionnaire_items(db, pid)}
 
 
 @router.post('/mobile/{pid}/questionnaire-responses')
-def mobile_questionnaire_submit(pid: int, body: QuestionnaireSubmit, p=Depends(principal), db: DBSession = Depends(get_db)):
+@mobile_write
+def mobile_questionnaire_submit(pid: int, body: QuestionnaireSubmit, p=Depends(principal), db: DBSession = Depends(get_db), key=Depends(receipt_key)):
     row = submit_questionnaire(db, mobile_person(db, p, pid), body)
-    commit(db)
+    flush(db)
     return record(row)
 
 
 @router.get('/mobile/{pid}/sessions')
 def mobile_sessions(pid: int, p=Depends(principal), db: DBSession = Depends(get_db)):
-    mobile_person(db, p, pid)
-    return {'items': [session_record(db, s) for s in db.scalars(select(JourneySession).where(JourneySession.pilgrim_id == pid).order_by(JourneySession.scheduled_at))]}
+    return {'items': mobile_views.session_items(db, mobile_person(db, p, pid))}
 
 
 @router.post('/mobile/{pid}/sessions/{sid}/events')
-def mobile_session_event(pid: int, sid: int, body: EventIn, p=Depends(principal), db: DBSession = Depends(get_db)):
+@mobile_write
+def mobile_session_event(pid: int, sid: int, body: EventIn, p=Depends(principal), db: DBSession = Depends(get_db), key=Depends(receipt_key)):
     mobile_person(db, p, pid)
-    row = session_event(db, get_session(db, sid, pid), body)
-    commit(db)
+    session = get_session(db, sid, pid)
+    if body.type not in available_actions(db, db.get(Pilgrim, pid), session):
+        raise HTTPException(409, 'Session action unavailable; refresh the session')
+    row = session_event(db, session, body)
+    flush(db)
     return record(row)
 
 
 @router.post('/mobile/{pid}/sessions/{sid}/report')
-def mobile_session_report(pid: int, sid: int, body: JourneyReportIn, p=Depends(principal), db: DBSession = Depends(get_db)):
+@mobile_write
+def mobile_session_report(pid: int, sid: int, body: JourneyReportIn, p=Depends(principal), db: DBSession = Depends(get_db), key=Depends(receipt_key)):
     mobile_person(db, p, pid)
-    result = session_report(db, get_session(db, sid, pid), body)
-    commit(db)
+    session = get_session(db, sid, pid)
+    if 'report' not in available_actions(db, db.get(Pilgrim, pid), session):
+        raise HTTPException(409, 'Session reporting unavailable; refresh the session')
+    result = session_report(db, session, body)
+    flush(db)
     return result
 
 
@@ -840,7 +882,8 @@ def mobile_messages(pid: int, p=Depends(principal), db: DBSession = Depends(get_
 
 
 @router.post('/mobile/{pid}/messages')
-def mobile_message_send(pid: int, body: MobileMessageIn, p=Depends(principal), db: DBSession = Depends(get_db)):
+@mobile_write
+def mobile_message_send(pid: int, body: MobileMessageIn, p=Depends(principal), db: DBSession = Depends(get_db), key=Depends(receipt_key)):
     person = mobile_person(db, p, pid)
     if not person.consent:
         raise HTTPException(409, 'Consent is required')
@@ -850,7 +893,7 @@ def mobile_message_send(pid: int, body: MobileMessageIn, p=Depends(principal), d
     db.add(row)
     notify_responsible(db, pid, 'message', 'رسالة من الحاج', body.body[:200])
     audit(db, None, 'PILGRIM_MESSAGE_SENT', pid)
-    commit(db)
+    flush(db)
     return record(row)
 
 
@@ -862,11 +905,12 @@ def mobile_notifications(pid: int, p=Depends(principal), db: DBSession = Depends
 
 
 @router.patch('/mobile/{pid}/notifications/{nid}/read')
-def mobile_notification_read(pid: int, nid: int, p=Depends(principal), db: DBSession = Depends(get_db)):
+@mobile_write
+def mobile_notification_read(pid: int, nid: int, p=Depends(principal), db: DBSession = Depends(get_db), key=Depends(receipt_key)):
     mobile_person(db, p, pid)
     row = db.get(Notification, nid)
     if not row or row.recipient_kind != 'pilgrim' or row.recipient_id != pid:
         raise HTTPException(404, 'Notification not found')
     row.read_at = row.read_at or utcnow()
-    commit(db)
+    flush(db)
     return record(row)

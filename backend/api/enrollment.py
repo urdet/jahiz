@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import Depends,HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DBSession
@@ -98,6 +98,6 @@ def publish_cohort(cid:int,user=Depends(staff),db:DBSession=Depends(get_db)):
         if not ex or ex.status!='VALIDATED' or not item['target_seconds']: raise HTTPException(409,'اعتماد الأنشطة وتحديد مدتها مطلوبان')
         if datetime.fromisoformat(item['scheduled_at']).date()<utcnow().date(): raise HTTPException(409,'اختر مواعيد قادمة')
     for m in members:
-        for item in c.schedule: db.add(Session(pilgrim_id=m.pilgrim_id,exercise_id=item['exercise_id'],scheduled_at=datetime.fromisoformat(item['scheduled_at']),target_seconds=item['target_seconds'],instructions=item['instructions']))
+        for item in c.schedule: db.add(Session(pilgrim_id=m.pilgrim_id,exercise_id=item['exercise_id'],scheduled_at=datetime.fromisoformat(item['scheduled_at']).astimezone(timezone.utc),target_seconds=item['target_seconds'],instructions=item['instructions']))
         audit(db,user.id,'COHORT_SCHEDULE_PUBLISHED',m.pilgrim_id,cohort_id=cid,revision=c.revision)
     commit(db); return {'published':len(members)}

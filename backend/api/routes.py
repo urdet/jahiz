@@ -9,6 +9,11 @@ from backend.core.security import staff,admin,principal,token,passwords
 from backend.models import User,Pilgrim,SupervisorAssignment,Assessment,Exercise,Program,ProgramPlan,Session,SessionReport,Alert,Intervention,RuleExecution,AuditLog,RuleConfiguration,DailyCheckin,utcnow
 from backend.schemas import Login,ReportIn,InterventionIn,AssessmentIn,MobileAssessmentDraftIn,UserIn,PilgrimIn,AssignmentIn,ProgramIn,PlanIn,IntakeIn,CheckinIn,DangerIn,RuleDraftIn
 from backend.services.workflow import scope,access,audit,execute,inactive_days
+from backend.schemas.platform import EventIn
+from backend.services.mobile_writes import mobile_write, receipt_key
+from backend.services.mobile_schedule import parent_for, available_actions
+from backend.services.platform_notifications import notify_responsible
+from backend.models import JourneySession, SessionEvent
 from backend.rules.engine import CONFIG
 from backend.ai.prioritizer import MODEL
 router=APIRouter()
@@ -150,7 +155,7 @@ def publish_plan(plan_id:int,user=Depends(staff),db:DBSession=Depends(get_db)):
     # Publish atomically into the existing mobile session contract. Previous sessions/history are retained.
     program=Program(name=plan.name,exercise_ids=list({s['exercise_id'] for s in plan.schedule}),demo_only=True); db.add(program); flush(db)
     for item in plan.schedule:
-        db.add(Session(pilgrim_id=person.id,exercise_id=item['exercise_id'],scheduled_at=datetime.fromisoformat(item['scheduled_at']),target_seconds=item['target_seconds'],instructions=item['instructions'] or None))
+        db.add(Session(pilgrim_id=person.id,exercise_id=item['exercise_id'],scheduled_at=datetime.fromisoformat(item['scheduled_at']).astimezone(timezone.utc),target_seconds=item['target_seconds'],instructions=item['instructions'] or None))
     person.program_id=program.id; plan.status='published'; plan.revision+=1
     audit(db,user.id,'PROGRAM_PUBLISHED',person.id,plan_id=plan.id,program_id=program.id); commit(db); return record(plan)
 @router.post('/follow-up/inactivity')
@@ -230,19 +235,29 @@ def mobile(pid:int,p=Depends(principal),db:DBSession=Depends(get_db)):
             'assessments':[record(a) for a in db.scalars(select(Assessment).where(Assessment.pilgrim_id==pid))],
             'alerts':[record(a) for a in db.scalars(select(Alert).where(Alert.pilgrim_id==pid,Alert.status=='open'))]}
 @router.post('/mobile/{pid}/consent')
-def consent(pid:int,p=Depends(principal),db:DBSession=Depends(get_db)):
+@mobile_write
+def consent(pid:int,p=Depends(principal),db:DBSession=Depends(get_db),key=Depends(receipt_key)):
     mobile_access(p,pid); person=db.get(Pilgrim,pid); person.consent=True
-    audit(db,None,'CONSENT_GIVEN',pid,version='1.0',at=utcnow().isoformat()); commit(db); return {'consent':True}
+    audit(db,None,'CONSENT_GIVEN',pid,version='1.0',at=utcnow().isoformat()); flush(db); return {'consent':True}
 @router.post('/mobile/{pid}/checkin')
-def checkin(pid:int,body:CheckinIn,p=Depends(principal),db:DBSession=Depends(get_db)):
+@mobile_write
+def checkin(pid:int,body:CheckinIn,p=Depends(principal),db:DBSession=Depends(get_db),key=Depends(receipt_key)):
     mobile_access(p,pid); person=db.get(Pilgrim,pid)
     if not person.consent: raise HTTPException(409,'Consentement requis.')
     db.add(DailyCheckin(pilgrim_id=pid,state=body.state))
-    if body.state=='help': db.add(Alert(pilgrim_id=pid,rule='HELP',priority='high',reason='Le pèlerin demande une aide humaine.',action='HUMAN_CONTACT',ai={}))
-    audit(db,None,'DAILY_CHECKIN',pid,state=body.state); commit(db); return {'ok':True}
+    alert = None
+    if body.state == 'help':
+        alert = Alert(pilgrim_id=pid, rule='HELP', priority='high',
+                      reason='Le pèlerin demande une aide humaine.', action='HUMAN_CONTACT', ai={})
+        db.add(alert)
+        flush(db)
+        notify_responsible(db, pid, 'help_requested', 'طلب مساعدة', alert_id=alert.id)
+    audit(db, None, 'DAILY_CHECKIN', pid, state=body.state)
+    return {'ok': True, 'alert': {'id': alert.id, 'state': 'open', 'acknowledged': False} if alert else None}
 
 @router.post('/mobile/{pid}/assessment-draft')
-def mobile_assessment_draft(pid:int,body:MobileAssessmentDraftIn,p=Depends(principal),db:DBSession=Depends(get_db)):
+@mobile_write
+def mobile_assessment_draft(pid:int,body:MobileAssessmentDraftIn,p=Depends(principal),db:DBSession=Depends(get_db),key=Depends(receipt_key)):
     mobile_access(p,pid)
     person=db.scalar(select(Pilgrim).where(Pilgrim.id==pid).with_for_update())
     if not person.consent: raise HTTPException(409,'Consentement requis.')
@@ -253,27 +268,77 @@ def mobile_assessment_draft(pid:int,body:MobileAssessmentDraftIn,p=Depends(princ
     draft={'results':results,'status':'PENDING_REVIEW','recorded_at':utcnow().isoformat()}
     person.intake={**(person.intake or {}),'assessment_draft':draft}
     audit(db,None,'ASSESSMENT_DRAFT_SUBMITTED',pid,measurements=list(results))
-    commit(db)
+    flush(db)
     return draft
 @router.post('/mobile/{pid}/sessions/{sid}/report')
-def report(pid:int,sid:int,body:ReportIn,p=Depends(principal),db:DBSession=Depends(get_db)):
+@mobile_write
+def report(pid:int,sid:int,body:ReportIn,p=Depends(principal),db:DBSession=Depends(get_db),key=Depends(receipt_key)):
     mobile_access(p,pid); person=db.scalar(select(Pilgrim).where(Pilgrim.id==pid).with_for_update())
     if not person.consent: raise HTTPException(409,'Consentement requis.')
     s=db.scalar(select(Session).where(Session.id==sid,Session.pilgrim_id==pid).with_for_update())
     if not s: raise HTTPException(404,'Séance introuvable.')
-    if s.status!='planned': raise HTTPException(409,'Cette séance possède déjà une déclaration.')
+    if 'report' not in available_actions(db, person, s, parent=parent_for(db, s)):
+        raise HTTPException(409, 'Session reporting unavailable')
     if person.suspended: raise HTTPException(409,'Programme suspendu. Contactez votre encadrant.')
-    if s.scheduled_at.date()>datetime.now(timezone.utc).date(): raise HTTPException(409,'Séance future.')
     r=SessionReport(session_id=sid,**body.model_dump()); db.add(r); flush(db)
-    decisions=execute(db,person,report=r,danger_signs=body.danger_signs)
+    decisions=execute(db,person,report=r,danger_signs=body.danger_signs,observed_pain=body.pain)
     s.status='stopped' if person.suspended else 'completed'
-    audit(db,None,'SESSION_REPORTED',pid,session_id=sid); commit(db)
+    audit(db,None,'SESSION_REPORTED',pid,session_id=sid); flush(db)
     return {'report':record(r),'decisions':decisions,'suspended':person.suspended,'message':'توقف على التمرين وتاصل بالمؤطر' if person.suspended else 'تسجلات الحصة ديالك'}
 
 @router.post('/mobile/{pid}/danger')
-def danger_signal(pid:int,body:DangerIn,p=Depends(principal),db:DBSession=Depends(get_db)):
+@mobile_write
+def danger_signal(pid:int,body:DangerIn,p=Depends(principal),db:DBSession=Depends(get_db),key=Depends(receipt_key)):
     mobile_access(p,pid); person=db.scalar(select(Pilgrim).where(Pilgrim.id==pid).with_for_update())
     if not person.consent: raise HTTPException(409,'Consentement requis.')
-    decisions=execute(db,person,danger_signs=body.signs)
-    audit(db,None,'DANGER_DECLARED',pid,signs=body.signs); commit(db)
-    return {'suspended':True,'decisions':decisions}
+    threshold = next(rule['nrs_min'] for rule in CONFIG['rules'] if rule['id'] == 'R4')
+    if not body.signs and (body.pain is None or body.pain < threshold):
+        raise HTTPException(422, 'A configured danger sign or stop-level pain is required')
+    session = None
+    if body.session:
+        model = JourneySession if body.session.source == 'journey' else Session
+        session = db.scalar(select(model).where(model.id == body.session.id, model.pilgrim_id == pid).with_for_update())
+        if not session:
+            raise HTTPException(404, 'Session not found')
+    decisions = execute(db, person, danger_signs=body.signs, observed_pain=body.pain)
+    flush(db)
+    journey = session if isinstance(session, JourneySession) else parent_for(db, session) if session else None
+    if journey and journey.status not in ('interrupted', 'completed'):
+        journey.status = 'interrupted'
+        db.add(SessionEvent(session_id=journey.id, type='interrupt', reason='Safety stop'))
+        for sid in journey.legacy_session_ids:
+            child = db.get(Session, sid)
+            if child and child.status not in ('completed', 'stopped'):
+                child.status = 'stopped'
+    elif session and isinstance(session, Session) and session.status != 'completed':
+        session.status = 'stopped'
+    alert = db.scalar(select(Alert).where(Alert.pilgrim_id == pid, Alert.rule == decisions[0]['rule'],
+                      Alert.status == 'open').order_by(Alert.id.desc()).limit(1))
+    if alert:
+        if journey:
+            alert.ai = {**alert.ai, 'journey_session_id': journey.id}
+        notify_responsible(db, pid, 'health_alert', 'تنبيه سلامة', alert_id=alert.id,
+                           **({'session_id': journey.id} if journey else {}))
+    audit(db, None, 'DANGER_DECLARED', pid, **body.model_dump(exclude_none=True))
+    from backend.services.mobile_views import pilgrim_alert
+    return {'suspended': person.suspended, 'decisions': decisions,
+            'alert': pilgrim_alert(db, alert) if alert else None}
+
+
+@router.post('/mobile/{pid}/sessions/{sid}/events')
+@mobile_write
+def legacy_session_event(pid: int, sid: int, body: EventIn, p=Depends(principal),
+                         db: DBSession = Depends(get_db), key=Depends(receipt_key)):
+    person = db.get(Pilgrim, pid)
+    session = db.scalar(select(Session).where(Session.id == sid, Session.pilgrim_id == pid).with_for_update())
+    if not session:
+        raise HTTPException(404, 'Session not found')
+    if body.type not in available_actions(db, person, session, parent=parent_for(db, session)):
+        raise HTTPException(409, 'Session action unavailable')
+    if body.type == 'rest' and body.seconds is None:
+        raise HTTPException(422, 'Rest duration is required')
+    session.status = {'pause': 'paused', 'rest': 'resting', 'resume': 'planned', 'interrupt': 'stopped'}[body.type]
+    audit(db, None, 'LEGACY_SESSION_EVENT', pid, session_id=sid, **body.model_dump())
+    if body.type == 'interrupt':
+        notify_responsible(db, pid, 'session_interrupted', 'تم إيقاف حصة', body.reason, legacy_session_id=sid)
+    return {'session_id': sid, 'status': session.status, 'type': body.type}

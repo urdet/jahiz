@@ -191,6 +191,18 @@ class NotificationDelivery(Base):
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class MobileReceipt(Base):
+    __tablename__ = 'mobile_receipts'
+    __table_args__ = (UniqueConstraint('pilgrim_id', 'operation', 'key'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pilgrim_id: Mapped[int] = mapped_column(ForeignKey('pilgrims.id'))
+    operation: Mapped[str] = mapped_column(String(180))
+    key: Mapped[str] = mapped_column(String(120))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ReminderDispatch(Base):
     """One durable due-session notification event, across scheduler workers."""
     __tablename__ = 'reminder_dispatches'

@@ -17,7 +17,7 @@ const groups:{id:string;label:Label;icon:typeof Users;items:Destination[]}[]=[
  {id:'library',label:['المحتوى والإعدادات','Contenu et réglages','Content and settings'],icon:Settings2,items:[{id:'exercises',label:['مكتبة التمارين','Bibliothèque d’exercices','Exercise vault'],admin:true},{id:'questionnaires',label:['استبيانات التسجيل','Questionnaires d’inscription','Registration questionnaires'],admin:true},{id:'settings',label:['الإعدادات','Paramètres','Settings']},{id:'rules',label:['قواعد المتابعة','Règles de suivi','Follow-up rules']},{id:'audit',label:['سجل النشاط','Journal d’activité','Activity log']}]}
 ];
 
-export type WorkspaceShellProps={user:{name:string;email:string;role:string};page:string;onNavigate:(page:string)=>void;onLogout:()=>void;children:ReactNode;lang?:Lang;onLanguageChange?:(lang:Lang)=>void};
+export type WorkspaceShellProps={user:{name:string;email:string;role:string;clinical_authority?:boolean};page:string;onNavigate:(page:string)=>void;onLogout:()=>void;children:ReactNode;lang?:Lang;onLanguageChange?:(lang:Lang)=>void};
 
 export function WorkspaceShell({user,page,onNavigate,onLogout,children,lang='ar',onLanguageChange}:WorkspaceShellProps){
  const [mobileOpen,setMobileOpen]=useState(false);
@@ -28,7 +28,7 @@ export function WorkspaceShell({user,page,onNavigate,onLogout,children,lang='ar'
  const trigger=useRef<HTMLButtonElement>(null),navigation=useRef<HTMLDivElement>(null);
  const index=lang==='ar'?0:lang==='fr'?1:2;
  const label=(v:Label)=>v[index];
- const available=groups.map(group=>({...group,items:group.items.filter(item=>!item.admin||user.role==='ADMIN')})).filter(group=>group.items.length);
+ const available=groups.map(group=>({...group,items:group.items.filter(item=>!item.admin||user.role==='ADMIN'||(item.id==='exercises'&&user.clinical_authority))})).filter(group=>group.items.length);
  const section=page.split('/')[0];
  const activeGroup=available.find(group=>group.items.some(item=>item.id===section))||available[0];
  const current=activeGroup.items.find(item=>item.id===section);

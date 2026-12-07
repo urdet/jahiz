@@ -50,7 +50,7 @@ export default function App(){
  const root=route.split('/')[0],page=known.has(root)?root:'dashboard';
  const openPilgrim=(id:number)=>navigate(`pilgrims/${id}`);
 return <LanguageContext.Provider value={lang}><WorkspaceShell user={user} page={page} onNavigate={navigate} onLogout={logout} lang={lang} onLanguageChange={setLang}><RenderBoundary key={`${user.id}:${page}`}><Suspense fallback={<div className="jz-skeleton" role="status">جارٍ تحميل مساحة العمل…</div>}>
- {adminOnly.has(page)&&user.role!=='ADMIN'?<EmptyState title="هذه الصفحة خاصة بالإدارة"><button className="jz-btn" onClick={()=>navigate('dashboard')}>العودة للمتابعة</button></EmptyState>:
+ {adminOnly.has(page)&&user.role!=='ADMIN'&&!(page==='exercises'&&user.clinical_authority)?<EmptyState title="هذه الصفحة خاصة بالإدارة"><button className="jz-btn" onClick={()=>navigate('dashboard')}>العودة للمتابعة</button></EmptyState>:
  page==='dashboard'?<Dashboard user={user} onNavigate={navigate} onOpenPilgrim={openPilgrim}/>:
  page==='pilgrims'?(route.split('/')[1]&&Number.isInteger(Number(route.split('/')[1]))?<Profile key={`${user.id}:${route}`} id={Number(route.split('/')[1])} user={user} onNavigate={navigate}/>:<Directory key={user.id} user={user} onOpen={openPilgrim}/>):
  page==='programs'?<Programs key={user.id} user={user} route={route} onNavigate={navigate} onOpenPilgrim={openPilgrim}/>:

@@ -64,8 +64,14 @@ class PlanIn(StrictModel):
     revision:int=Field(default=1,ge=1)
 class CheckinIn(StrictModel):
     state:Literal['well','tired','help']
+class MobileSessionRef(StrictModel):
+    source: Literal['journey', 'legacy']
+    id: int = Field(gt=0)
+
 class DangerIn(StrictModel):
-    signs:list[Literal['chest_pain','dizziness','fainting','unusual_breathlessness','acute_joint_pain']]=Field(min_length=1,max_length=5)
+    signs: list[Literal['chest_pain','dizziness','fainting','unusual_breathlessness','acute_joint_pain']] = Field(default_factory=list, max_length=5)
+    pain: int | None = Field(default=None, ge=0, le=10, strict=True)
+    session: MobileSessionRef | None = None
 class RuleDraftIn(StrictModel):
     version:str=Field(pattern=r'^\d+\.\d+\.\d+$',max_length=30)
     reference_note:str=Field(min_length=10,max_length=1000)

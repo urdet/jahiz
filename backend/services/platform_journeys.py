@@ -1,6 +1,7 @@
 from backend.core.database import flush
 """Personal copies, compatible comparisons and source-preserving session generation."""
 import copy
+import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
@@ -28,15 +29,15 @@ def compare(db, pid, cycle=1):
     left, right = flatten(initial), flatten(final)
     for key in sorted(left.keys() | right.keys()):
         if key not in left or key not in right:
-            incompatible.append({'key': key, 'reason': 'Measurement is absent from one assessment'})
+            incompatible.append({'key': key, 'label': (left.get(key) or right[key])[1]['label'], 'reason_code': 'absent', 'reason': 'Measurement is absent from one assessment'})
             continue
         a, b = left[key], right[key]
         if a[0]['exercise_version_id'] != b[0]['exercise_version_id'] or a[0]['parameters'] != b[0]['parameters'] or any(a[1].get(k) != b[1].get(k) for k in ('type', 'unit', 'mode')):
-            incompatible.append({'key': key, 'reason': 'Exercise version, protocol, measurement type or unit differs'})
+            incompatible.append({'key': key, 'label': (left.get(key) or right[key])[1]['label'], 'reason_code': 'protocol', 'reason': 'Exercise version, protocol, measurement type or unit differs'})
         elif a[2] is None or b[2] is None:
-            incompatible.append({'key': key, 'reason': 'A recorded measurement is missing'})
+            incompatible.append({'key': key, 'label': (left.get(key) or right[key])[1]['label'], 'reason_code': 'missing', 'reason': 'A recorded measurement is missing'})
         elif a[1]['type'] not in ('timer', 'repetitions', 'number'):
-            incompatible.append({'key': key, 'reason': 'Non-numeric measurement: review the recorded values directly', 'initial': a[2], 'final': b[2]})
+            incompatible.append({'key': key, 'label': (left.get(key) or right[key])[1]['label'], 'reason_code': 'non_numeric', 'reason': 'Non-numeric measurement: review the recorded values directly', 'initial': a[2], 'final': b[2]})
         else:
             comparable.append({'key': key, 'label': a[1]['label'], 'unit': a[1]['unit'],
                                'initial': a[2], 'final': b[2], 'change': b[2] - a[2]})
@@ -101,6 +102,38 @@ def legacy_exercise(db, exercise_version):
     db.add(ExerciseVersionLink(version_id=exercise_version.id, exercise_id=ex.id))
     flush(db)
     return ex.id
+
+
+def resolve_program_approvals(db, definition):
+    """Resolve draft references only when an approved snapshot matches the prescription."""
+    resolved = copy.deepcopy(definition)
+    replacements = {}
+    for day in resolved['days']:
+        for session in day['sessions']:
+            for prescription in session['exercises']:
+                original_id = prescription['exercise_version_id']
+                if original_id in replacements:
+                    prescription['exercise_version_id'] = replacements[original_id]
+                    continue
+                original = version(db, original_id, 'exercises', usable=True)
+                if original.validation_status == 'approved':
+                    continue
+                original_definition = json.dumps(original.definition, sort_keys=True)
+                approved = next((candidate for candidate in db.scalars(
+                    select(LibraryVersion).where(
+                        LibraryVersion.library_id == original.library_id,
+                        LibraryVersion.version > original.version,
+                        LibraryVersion.validation_status == 'approved',
+                    ).order_by(LibraryVersion.version.desc())
+                ) if candidate.name == original.name and json.dumps(candidate.definition, sort_keys=True) == original_definition), None)
+                if approved is None:
+                    raise HTTPException(409,
+                        f"اليوم {day['day']}، حصة «{session['name']}»: الإصدار {original.version} "
+                        f"من تمرين «{original.name}» غير معتمد. اختر الإصدار المعتمد "
+                        "وراجع إعدادات التمرين قبل إعادة التفعيل.")
+                replacements[original_id] = approved.id
+                prescription['exercise_version_id'] = approved.id
+    return resolved, replacements
 
 
 def generate_sessions(db, program):

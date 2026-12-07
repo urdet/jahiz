@@ -21,3 +21,7 @@ Explicit professional authority is separate from ADMIN. Assessment/exercise/cate
 Email/push providers are not configured: external delivery attempts are visibly blocked. Reminder dispatch is implemented and idempotent, with an admin action and explicit-database CLI; automatic operation requires an external scheduled task. Existing Flutter uses preserved legacy APIs; consuming new questionnaires, grouped session events, messaging and notifications requires a separate mobile integration.
 
 Live PostgreSQL concurrency is not yet verified. Current validation uses disposable migrated SQLite and real browser interactions. Production identity lifecycle, HTTPS, secrets, backups and privacy/retention remain deployment responsibilities before real personal data. See [VERIFICATION](VERIFICATION.md), [architecture](ARCHITECTURE.md) and [contracts](API_CONTRACTS.md).
+
+## Mobile follow-up
+
+The Flutter redesign connects the pilgrim's Today, plan and messages destinations to the scoped platform API. A professional's published session, questionnaire versions, safety decisions and staff acknowledgement determine what the pilgrim sees. Android preserves pending submissions for the authenticated account. Browser sessions keep unsent health data in memory. The original eight-screen reference describes the earlier client. The current rules remain demo-only pending professional validation.

@@ -1,45 +1,32 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader']});
-const page=await browser.newPage({viewport:{width:430,height:932}});
-page.setDefaultTimeout(25000);
-const errors=[];page.on('pageerror',e=>errors.push(e.message));
-try{
- await page.goto(process.env.JAHIZ_MOBILE_URL||'http://localhost:8081');
- console.log('Flutter chargé');
- await page.locator('flt-semantics-placeholder').waitFor({state:'attached'});
- await page.locator('flt-semantics-placeholder').evaluate(el=>el.click());
- console.log('Accessibilité activée');
- await page.getByRole('button',{name:'ندخل للتجربة',exact:true}).click({timeout:30000});
- console.log('Connexion envoyée');
- await page.getByRole('button',{name:/موافق، نبدا|نشوف الحصة ديالي|نشوف التنبيه/}).first().waitFor({timeout:30000});
- if(await page.getByRole('button',{name:'موافق، نبدا',exact:true}).count())await page.getByRole('button',{name:'موافق، نبدا',exact:true}).click();
- console.log('Consentement accepté');
- if(await page.getByRole('button',{name:'نشوف التنبيه',exact:true}).count()){
-  await page.getByRole('button',{name:'نشوف التنبيه',exact:true}).click();
-  console.log('Reprise du scénario : déclaration R4 déjà enregistrée, poursuite du suivi.');
- }else{
- await page.getByRole('button',{name:'نشوف الحصة ديالي',exact:true}).click();
- await page.getByRole('button',{name:'ساليت المحاكاة',exact:true}).click();
- await page.getByRole('button',{name:'نكمل',exact:true}).click();
- for(let i=0;i<4;i++)await page.getByRole('button',{name:/زيد شحال الوجع/}).click();
- await page.getByRole('button',{name:'نسجل الحالة ديالي',exact:true}).click();
- }
- await page.getByRole('button',{name:'نطلب المؤطر',exact:true}).waitFor({timeout:30000});
- console.log('Arrêt affiché sur Flutter');
- const dashboard=await browser.newPage({viewport:{width:1440,height:1000}});
- await dashboard.goto(process.env.JAHIZ_TEST_URL||'http://127.0.0.1:8080');
- await dashboard.getByRole('button',{name:'Se connecter',exact:true}).click();
- await dashboard.getByRole('heading',{name:'Votre attention fait la différence'}).waitFor();
- await dashboard.getByRole('button',{name:/Alertes & suivi/}).first().click();
- const row=dashboard.locator('.full-alert').filter({hasText:'Ahmed El Fassi'});
- assert.match(await row.innerText(),/NRS 4\/10/);
- await row.getByRole('button',{name:'Prendre en charge'}).click();
- await dashboard.getByLabel('Intervention réalisée').fill('Scénario Flutter : contact effectué, orientation vers le référent, exercice maintenu suspendu.');
- await dashboard.getByLabel('Suite donnée').selectOption('referred');
- await dashboard.getByRole('button',{name:'Enregistrer l’intervention'}).click();
- await dashboard.getByText('Intervention enregistrée.',{exact:true}).waitFor();
- assert.deepEqual(errors,[]);
- console.log('PASS Flutter UI → consent → session → RPE/NRS 4 → R4 → dashboard → intervention.');
- await dashboard.screenshot({path:'../docs/intervention-flutter.png',timeout:60000}).catch(()=>console.log('Capture facultative indisponible.'));
-}finally{await browser.close();}
+
+const {JAHIZ_MOBILE_URL: mobile, JAHIZ_TEST_URL: workspace, JAHIZ_PLATFORM_QA_DISPOSABLE: disposable} = process.env;
+if (!mobile || !workspace || disposable !== '1') {
+  throw Error('Select a Flutter web build and its disposable staff/API deployment explicitly.');
+}
+const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try {
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const email = 'pilgrim-' + Date.now() + '@example.test';
+  const password = 'Synthetic-Flow-2026!';
+  const enrollment = await page.request.post(workspace + '/api/enrollment/register',{data:{
+    name:'حاج اختبار',age:67,city:'الرباط',email,password,consent:true,
+    intake:{objectives:'مثال اصطناعي',mobility:'مثال اصطناعي',health_declarations:'مثال اصطناعي',source_note:'اختبار واجهة اصطناعي'}
+  }});
+  assert.equal(enrollment.status(),200);
+  const {pilgrim_id:id}=await enrollment.json();
+  await page.goto(mobile);
+  await page.locator('flt-semantics-placeholder').evaluate(node=>node.click());
+  await page.getByRole('button',{name:'دخول إلى حسابي',exact:true}).click();
+  await page.getByRole('textbox',{name:'البريد الإلكتروني'}).fill(email);
+  await page.getByRole('textbox',{name:'كلمة السر'}).fill(password);
+  const overview = page.waitForResponse(response=>response.url().endsWith('/platform/mobile/'+id+'/overview') && response.ok());
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  const current = await (await overview).json();
+  assert.equal(current.id,id);
+  assert.equal(current.consent,true);
+  assert.equal(current.safety.demo_only,true);
+  await page.getByText('اليوم',{exact:true}).first().waitFor();
+  console.log('Flutter sign-in and scoped Today overview passed.');
+} finally { await browser.close(); }

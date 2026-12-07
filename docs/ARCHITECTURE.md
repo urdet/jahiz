@@ -36,3 +36,9 @@ Consent, active staff, staff/pilgrim token separation, direct/cohort access and 
 Tests verify migrations, legacy compatibility, version isolation, permissions and independent SQLite allocation. Live PostgreSQL concurrency is not yet verified. Existing demo deployment still needs production identity/recovery/revocation, HTTPS, rate controls, stable secrets, backups/restore and privacy/retention policies before real data. Existing safety rules remain pending professional validation; software tests grant no clinical approval.
 
 See API_CONTRACTS.md, TASKS.md and VERIFICATION.md for contracts, current completion evidence and exact limitations.
+
+## Flutter journey update
+
+Flutter now uses a principal-scoped API client, a protected Android account store, a durable submission queue, and separate workspace and session routes. Older Flutter clients can continue to use the legacy API. The mobile projection reuses the platform journey, safety, assignment, questionnaire and notification services. Shared schedule eligibility and the additive mobile receipt migration are part of the server deployment. Deploy the backend migration/contracts before upgrading clients. See mobile/README.md for local persistence and build targets.
+
+Migration 0007 advances PostgreSQL ID sequences for demo tables that already contain explicit IDs. The demo seed aligns the same counters before committing a new dataset. Existing records and exercise approvals are preserved.

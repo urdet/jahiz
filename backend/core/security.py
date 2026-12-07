@@ -27,3 +27,7 @@ def staff(p=Depends(principal),db:Session=Depends(get_db)):
 def admin(user=Depends(staff)):
     if user.role!='ADMIN': raise HTTPException(403,'Accès administrateur requis.')
     return user
+
+
+def can_create_exercises(user):
+    return user.role == 'ADMIN' or (user.role == 'ENCADRANT' and user.clinical_authority)

@@ -28,14 +28,16 @@ test('homepage links to staff space and administrator assigns a registered pilgr
  await page.getByLabel('المدة بالثواني').fill('90');
  await page.getByRole('button',{name:'حفظ الفئة والجدول'}).click();
  const card=page.locator('.cohort-grid article').filter({has:page.getByRole('heading',{name:'فئة '+name,exact:true})});
- await card.locator('select').selectOption({label:name});
+ await card.getByRole('combobox').fill(name);
+ await card.getByRole('option',{name,exact:true}).click();
  await card.getByRole('button',{name:'مراجعة الاستبيان'}).click();
  await expect(page).toHaveURL(new RegExp('#pilgrims/'+pilgrimId+'$'));
  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
  await expect(page.getByText('تحضير للحج',{exact:true})).toBeVisible();
  await page.evaluate(()=>{window.location.hash='cohorts'});
  await expect(card).toBeVisible();
- await card.locator('select').selectOption({label:name});
+ await card.getByRole('combobox').fill(name);
+ await card.getByRole('option',{name,exact:true}).click();
  await card.getByRole('button',{name:'تعيين للفئة',exact:true}).click();
  await expect(card.getByText('1 حجاج · 2 مختصين')).toBeVisible();
  await expect(card.getByRole('button',{name,exact:true})).toBeVisible();

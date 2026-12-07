@@ -17,7 +17,7 @@ def audit(db,actor,action,pid=None,**details):
     db.add(AuditLog(actor_id=actor,action=action,pilgrim_id=pid,details=details))
 def history(db,pid):
     return list(db.scalars(select(SessionReport).join(Session).where(Session.pilgrim_id==pid).order_by(Session.scheduled_at,Session.id)))
-def execute(db,p,*,actor=None,report=None,danger_signs=(),inactive_days=0,assessment=False):
+def execute(db,p,*,actor=None,report=None,danger_signs=(),observed_pain=None,inactive_days=0,assessment=False):
     # All entry points serialize deterministic decisions for a dossier. Reload
     # after acquiring the lock so a concurrent suspension cannot be overlooked.
     if db.bind.dialect.name=='sqlite':
@@ -26,6 +26,8 @@ def execute(db,p,*,actor=None,report=None,danger_signs=(),inactive_days=0,assess
     reports=history(db,p.id)
     values=[dict(rpe=r.rpe,pain=r.pain,danger_signs=r.danger_signs) for r in reports]
     args={'danger_signs':list(danger_signs),'inactive_days':inactive_days}
+    if observed_pain is not None:
+        args['observed_pain'] = observed_pain
     if assessment:
         assessments={a.phase:a.results for a in db.scalars(select(Assessment).where(Assessment.pilgrim_id==p.id))}
         args.update(t0=assessments.get('T0',{}).get('walk_m'),t1=assessments.get('T1',{}).get('walk_m'),goal=assessments.get('T0',{}).get('goal_m'))
@@ -40,7 +42,7 @@ def execute(db,p,*,actor=None,report=None,danger_signs=(),inactive_days=0,assess
         duplicate=db.scalar(select(Alert).where(Alert.pilgrim_id==p.id,Alert.rule==d['rule'],Alert.action==d['action'],Alert.status=='open'))
         if duplicate: continue
         last=values[-1] if values else {}
-        ai=prioritize(pain=last.get('pain',0),rpe=last.get('rpe',0),inactive_days=inactive_days,danger=bool(danger_signs),safety=d['action']=='SUSPEND')
+        ai=prioritize(pain=observed_pain if observed_pain is not None else last.get('pain',0),rpe=last.get('rpe',0),inactive_days=inactive_days,danger=bool(danger_signs),safety=d['action']=='SUSPEND')
         db.add(Alert(pilgrim_id=p.id,rule=d['rule'],priority=d['priority'],reason=d['reason'],action=d['action'],ai=ai))
         audit(db,actor,'AI_PRIORITIZATION',p.id,model=ai['model'],score=ai['score'],safety_override=ai['safety_override'])
     audit(db,actor,'RULES_EVALUATED',p.id,version=CONFIG['version'],rules=[d['rule'] for d in decisions])

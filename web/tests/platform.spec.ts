@@ -1,3 +1,4 @@
+import {selectValue} from './select-option';
 import {test,expect} from '@playwright/test';
 import type {APIRequestContext,Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
@@ -166,7 +167,7 @@ test.describe('complete platform against disposable real API',()=>{
   await page.getByRole('button',{name:'إضافة تقييم',exact:true}).click();
   await page.getByLabel('اسم تقييم بالعربية',{exact:true}).fill(`تقييم من المتصفح ${suffix}`);
   await page.getByRole('button',{name:'إضافة تمرين للتقييم',exact:true}).click();
-  await page.getByRole('combobox',{name:'التمرين',exact:true}).selectOption(String(exercise.current_version_id));
+  await selectValue(page.getByRole('combobox',{name:'التمرين',exact:true}),String(exercise.current_version_id));
   await page.getByRole('button',{name:'حفظ إصدار جديد',exact:true}).click();
   await expect(page.locator('.jz-notice[role=status]')).toContainText('حُفظ إصدار جديد');
  });
@@ -176,7 +177,7 @@ test.describe('complete platform against disposable real API',()=>{
   await route(page,`pilgrims/${pilgrimId}`);
   await expect(page.getByRole('heading',{name:names.pilgrim,exact:true})).toBeVisible();
   await page.getByRole('button',{name:'تسجيل إجابات',exact:true}).click();
-  await page.getByRole('dialog').getByRole('combobox',{name:'الاستبيان',exact:true}).selectOption(String(questionnaire.id));
+  await selectValue(page.getByRole('dialog').getByRole('combobox',{name:'الاستبيان',exact:true}),String(questionnaire.id));
   await page.getByRole('dialog').getByLabel('ملاحظة السفر الاختبارية',{exact:false}).fill('إجابة اختبارية محفوظة مع إصدار الاستبيان');
   await page.getByRole('dialog').getByRole('button',{name:'حفظ البيانات',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -185,7 +186,7 @@ test.describe('complete platform against disposable real API',()=>{
   }
   await page.reload();
   await page.getByRole('button',{name:'مراجعة التصنيف',exact:true}).click();
-  await page.getByRole('dialog').getByRole('combobox',{name:'التصنيف',exact:true}).selectOption(String(category.id));
+  await selectValue(page.getByRole('dialog').getByRole('combobox',{name:'التصنيف',exact:true}),String(category.id));
   await page.getByRole('dialog').getByLabel('مبرر القرار',{exact:true}).fill('اختيار فئة اصطناعية بعد مراجعة سجل الاختبار');
   await page.getByRole('dialog').getByRole('button',{name:'حفظ البيانات',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -206,7 +207,7 @@ test.describe('complete platform against disposable real API',()=>{
   await page.getByLabel('اسم البرنامج',{exact:true}).fill(names.program);
   await expect(page.getByRole('group',{name:'أيام برنامج التحضير'}).getByRole('button')).toHaveCount(14);
   await page.getByLabel('اسم الحصة',{exact:true}).fill('حصة فردية معدلة');
-  await page.getByRole('combobox',{name:'النسخ إلى اليوم',exact:true}).selectOption('2');
+  await selectValue(page.getByRole('combobox',{name:'النسخ إلى اليوم',exact:true}),'2');
   await page.getByRole('button',{name:'نسخ حصص اليوم',exact:true}).click();
   await page.getByRole('group',{name:'أيام برنامج التحضير'}).getByRole('button').nth(1).click();
   await expect(page.getByLabel('اسم الحصة',{exact:true})).toHaveValue('حصة فردية معدلة');
@@ -227,7 +228,7 @@ test.describe('complete platform against disposable real API',()=>{
   const row=page.getByRole('row').filter({hasText:names.pilgrim}).first();
   await row.getByRole('button',{name:'تقرير مُبلّغ',exact:true}).click();
   const dialog=page.getByRole('dialog');
-  await dialog.getByRole('combobox',{name:'الحالة البدنية',exact:true}).selectOption('bad');
+  await selectValue(dialog.getByRole('combobox',{name:'الحالة البدنية',exact:true}),'bad');
   await dialog.getByLabel('الجهد من 0 إلى 10',{exact:true}).fill('3');
   await dialog.getByLabel('الألم من 0 إلى 10 (0 دون ألم)',{exact:true}).fill('0');
   await dialog.getByLabel('زمن الأداء بالثواني',{exact:true}).fill('60');
@@ -242,8 +243,8 @@ test.describe('complete platform against disposable real API',()=>{
   await route(page,'alerts');
   for(const [action,note] of [['acknowledge','استلام الحالة الاصطناعية ومراجعة التقرير'],['escalate','تصعيد الحالة الاصطناعية إلى المسؤول'],['resolve','توثيق إتمام متابعة الحالة الاصطناعية']] as const){
    const card=page.locator('.jz-alert-case').filter({hasText:names.pilgrim}).first();
-   await card.getByRole('button',{name:'فتح المتابعة',exact:true}).click();
-   await page.getByRole('dialog').getByRole('combobox',{name:'الإجراء',exact:true}).selectOption(action);
+   await card.getByRole('button',{name:/^متابعة تنبيه/}).click();
+   await selectValue(page.getByRole('dialog').getByRole('combobox',{name:'الإجراء',exact:true}),action);
    await page.getByRole('dialog').getByLabel('ملاحظة المتابعة',{exact:true}).fill(note);
    await page.getByRole('dialog').getByRole('button',{name:'حفظ الإجراء',exact:true}).click();
    await expect(page.getByRole('dialog')).toHaveCount(0);

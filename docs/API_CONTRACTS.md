@@ -120,3 +120,12 @@ Legacy routes remain compatible. Additive web/domain routes are `/api/platform/*
 | HEAD | `/api/platform/media/{name}` |
 | GET | `/api/platform/media/{name}` |
 | GET | `/health` |
+
+## Redesigned pilgrim client
+
+The pilgrim token and path ID must match. GET `/api/platform/mobile/{pid}/overview` returns identity and consent; after consent it adds assignment, programme, local schedule date/timezone, safety configuration, current session references, pending questionnaires, unread count and scoped alert state. GET `/api/platform/mobile/{pid}/progress?cycle=N` exposes counts, comparison dates, compatible results, incompatible reasons, and dated legacy observations. Questionnaire items include the latest submission for the current version.
+
+Sessions use `ref: {source, id}`, offset-aware dates and server-calculated actions. Grouped sessions carry the published prescription snapshot. Standalone legacy rows use legacy mutation paths. A partially reported bridge carries its legacy children for finishing outstanding exercises. GET is a fresh eligibility check before beginning/resuming. Future/missed sessions cannot start; late reports can preserve earlier activity.
+
+Send `Idempotency-Key` on retryable authenticated mobile mutations. An identical operation replays its committed receipt; reuse with a different body conflicts. Danger accepts a session reference and observed pain or configured danger signs. The stop transaction can record evidence without a complete exercise report. Help/danger responses identify the alert when applicable. A committed alert is available to staff; an acknowledgement requires an explicit staff action. External delivery remains provider-dependent.
+Exercise library creation and media upload accept administrators and professionally delegated supervisors. A supervisor creates an exercise in pending review and uses the explicit approval action. Editing, duplicating and archiving library entries remain administrator operations.

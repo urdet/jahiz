@@ -1,7 +1,8 @@
 from backend.core.database import flush
 """Durable in-app delivery; external channels explicitly record unavailable transport."""
 from sqlalchemy import select
-from backend.models import User, SupervisorAssignment, PlatformSetting, Notification, NotificationDelivery
+from backend.models import (User, SupervisorAssignment, CohortMember, CohortSupervisor,
+    WaitingEntry, PlatformSetting, Notification, NotificationDelivery)
 
 DEFAULT_SETTINGS = {'platform_name': 'جاهز', 'contact_email': 'contact@jahiz.example',
                     'locale': 'ar', 'timezone': 'Africa/Casablanca',
@@ -31,8 +32,17 @@ def notify_admins(db, event, title, body='', **data):
 
 
 def notify_responsible(db, pid, event, title, body='', **data):
-    uid = db.scalar(select(SupervisorAssignment.supervisor_id).where(SupervisorAssignment.pilgrim_id == pid))
-    if uid:
+    direct = db.scalar(select(User.id).join(SupervisorAssignment, SupervisorAssignment.supervisor_id == User.id)
+                       .where(SupervisorAssignment.pilgrim_id == pid, User.active.is_(True)))
+    if direct is not None:
+        notify(db, 'staff', direct, event, title, body, pilgrim_id=pid, **data)
+        return
+    cohort = list(db.scalars(select(User.id).join(CohortSupervisor, CohortSupervisor.supervisor_id == User.id)
+                  .join(CohortMember, CohortMember.cohort_id == CohortSupervisor.cohort_id)
+                  .where(CohortMember.pilgrim_id == pid, User.active.is_(True)).distinct()))
+    waiting = db.scalar(select(WaitingEntry.id).where(WaitingEntry.pilgrim_id == pid))
+    recipients = set(cohort)
+    if waiting is not None or not recipients:
+        recipients.update(db.scalars(select(User.id).where(User.role == 'ADMIN', User.active.is_(True))))
+    for uid in sorted(recipients):
         notify(db, 'staff', uid, event, title, body, pilgrim_id=pid, **data)
-    else:
-        notify_admins(db, event, title, body, pilgrim_id=pid, **data)
